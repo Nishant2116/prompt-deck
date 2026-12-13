@@ -11,17 +11,31 @@ type Props = {
   /** Hits that do nothing now (a filled square, a given number): no ring, no press. */
   idle: string[]
   accent: string
+  /**
+   * The card's size in cells, from its picture. The surface reports the
+   * region in whole cells, rounded down, which would skew every hit below
+   * the first row; absent, the measured size stands in.
+   */
+  size?: { columns: number; rows: number }
 }
 type State = { over: string | null; down: string | null }
 
 const REST: State = { over: null, down: null }
 
+/** The card's size in cells: as drawn when the hooks module says so, else as measured. */
+const sizeOf = (p: Props, s: ClientSurface<State>) => ({
+  columns: p.size?.columns ?? s.columns,
+  rows: p.size?.rows ?? s.rows,
+})
+
 const hitAt = (p: Props, s: ClientSurface<State>, e: ClientPointerEvent): string | null => {
-  if (s.columns <= 0 || s.rows <= 0) {
+  const { columns, rows } = sizeOf(p, s)
+
+  if (columns <= 0 || rows <= 0) {
     return null
   }
-  const u = (e.fine?.x ?? e.x + 0.5) / s.columns
-  const v = (e.fine?.y ?? e.y + 0.5) / s.rows
+  const u = (e.fine?.x ?? e.x + 0.5) / columns
+  const v = (e.fine?.y ?? e.y + 0.5) / rows
   const found = p.hits.find(r => u >= r.x && u < r.x + r.w && v >= r.y && v < r.y + r.hh)
 
   return found === undefined || p.idle.includes(found.id) ? null : found.id
@@ -71,16 +85,17 @@ const Game: ClientModule<Props, State> = (p, s) => {
   })
 
   const over = p.hits.find(r => r.id === st.over && !p.idle.includes(r.id))
+  const { columns, rows } = sizeOf(p, s)
 
   return (
     <Box width={s.columns} height={s.rows}>
       {over !== undefined && (
         <Box
           position="absolute"
-          left={over.x * s.columns}
-          top={over.y * s.rows}
-          width={Math.max(1, over.w * s.columns)}
-          height={Math.max(1, over.hh * s.rows)}
+          left={over.x * columns}
+          top={over.y * rows}
+          width={Math.max(1, over.w * columns)}
+          height={Math.max(1, over.hh * rows)}
           borderStyle="round"
           borderColor={st.down === over.id ? p.accent : `${p.accent}99`}
           backgroundColor={st.down === over.id ? `${p.accent}24` : `${p.accent}10`}
