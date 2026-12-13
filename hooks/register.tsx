@@ -25,6 +25,8 @@ const PANE = 'prompt-deck'
 const TITLE = 'Prompt Deck'
 const POLL_MS = 2500
 const SENT_MS = 1800
+/** The file is checked every poll; a look picked in another session, every this many. */
+const STORE_EVERY = 4
 
 // The pane's rhythm, in its own cells: about 8 pixels a column across and
 // 22 a line down, so 1 column across and 0.375 of a line down are one step.
@@ -58,6 +60,12 @@ const mod: {
   useThemes: boolean
   /** The plugin's own pictures, read from its folder: theme covers, logos, the P mark. */
   art: Record<string, string>
+  /** Bumps when `art` changes, so a kept Themes section knows to draw again. */
+  artRev: number
+  /** Polls so far: the shared look is looked up every few, the file every time. */
+  ticks: number
+  /** The Themes section as last built, kept for the redraws that leave it alone (a tap, a game move). */
+  themes: { key: string; node: JSX.Element } | undefined
   /** The squares the last move changed, when, and which was Claude's reply, for the glint. */
   fresh: { at: number; cells: number[]; reply: number | null }
 } = {
@@ -72,6 +80,9 @@ const mod: {
   openOnStart: true,
   useThemes: true,
   art: {},
+  artRev: 0,
+  ticks: 0,
+  themes: undefined,
   fresh: { at: 0, cells: [], reply: null },
 }
 
@@ -83,10 +94,13 @@ async function loadArt($: Engine) {
     if (mod.art[name] !== undefined) {
       continue
     }
-    const text = await $.fs.read(`${$.plugin.root}/assets/${name}.svg`).catch(() => '')
+    // The pane draws light versions of the covers and logos (no grain, gradients for glows).
+    const file = name.startsWith('themes/') ? `themes/pane/${name.slice('themes/'.length)}` : name
+    const text = await $.fs.read(`${$.plugin.root}/assets/${file}.svg`).catch(() => '')
 
     if (typeof text === 'string' && text.trimStart().startsWith('<svg')) {
       mod.art[name] = text
+      mod.artRev += 1
     }
   }
 }
@@ -124,7 +138,7 @@ async function applyLook($: Engine, id: LookId) {
   }
 }
 
-async function poll($: Engine) {
+async function poll($: Engine, isFull = true) {
   const stat = await $.fs.stat(mod.filePath).catch(() => undefined)
 
   if (stat === undefined) {
@@ -144,6 +158,10 @@ async function poll($: Engine) {
   }
 
   // A look picked in another session reaches this one too, unless Prompt Deck is off.
+  if (!isFull) {
+    return
+  }
+
   if ((await $.store.get('off')) === true) {
     return
   }
@@ -253,7 +271,10 @@ async function pickLook($: Engine, id: LookId) {
   if (!mod.useThemes) {
     $.ui.toast("Themes are switched off in Prompt Deck's settings.")
   }
-  await update($, look, () => id)
+  // The same look again changes nothing, so nothing redraws.
+  if ((await read($, look)) !== id) {
+    await update($, look, () => id)
+  }
   await $.store.set('look', id)
   await applyLook($, id)
 }
@@ -363,8 +384,10 @@ export const register: Register = (on, options) => {
       }
 
       mod.poller?.cancel()
+      mod.ticks = 0
       mod.poller = $.clock.every(POLL_MS, () => {
-        poll($).catch(() => undefined)
+        mod.ticks += 1
+        poll($, mod.ticks % STORE_EVERY === 0).catch(() => undefined)
       })
     } catch (error) {
       $.ui.log(`prompt-deck: ${String(error)}`)
@@ -693,7 +716,12 @@ export const register: Register = (on, options) => {
           </Box>
         )
       }
-      const themes = (
+      const themesKey = `${C}|${lookId}|${perLine}|${mod.artRev}`
+      const themes =
+        mod.themes?.key === themesKey
+          ? mod.themes.node
+          : (() => {
+              const node = (
         <Box key="themes" width={C} flexDirection="column">
           <Box width={C} flexDirection="row" alignItems="center">
             <Box flexGrow={1} flexShrink={1} minWidth={0} flexDirection="row" gap={1}>
@@ -724,6 +752,10 @@ export const register: Register = (on, options) => {
           ))}
         </Box>
       )
+              mod.themes = { key: themesKey, node }
+
+              return node
+            })()
 
       return (
         <Box flexDirection="column">
