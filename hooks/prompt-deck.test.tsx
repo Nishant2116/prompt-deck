@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { gameHits, gameLayout, CELL_H, CHIP_H, chipSvg, coverSvg, gameSvg, heroSvg, iconFor, pillSvg } from './kit'
+import { gameHits, gameLayout, linesOf, CELL_H, CELL_RATIO, CHIP_H, PROBE_TALL, chipSvg, coverSvg, gameSvg, heroSvg, iconFor, pillSvg } from './kit'
 import type { GameDraw } from './kit'
 import { botMove, clashes, newGame, newSudoku, newTtt, placeDigit, playTtt, selectCell } from './games'
 import { LOOK_ORDER, themeOf } from './looks'
@@ -248,13 +248,14 @@ test('one game card: a square plays, Swap flips it to sudoku, a square and a key
   })
 
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  // The card's region, in lines at the usual cell, and a click at the middle of a hit.
-  const rowsOf = (kind: 'ttt' | 'sudoku') => Math.round(gameLayout(C, kind).hh / CELL_H)
+  // The card's region, in lines at the desktop's cell (the surface counts it
+  // rounded down), and a click at the middle of a hit.
+  const rowsOf = (kind: 'ttt' | 'sudoku') => linesOf(gameLayout(C, kind).hh, CELL_RATIO)
   const at = async (kind: 'ttt' | 'sudoku', id: string) => {
     const r = gameHits(C, kind).find(one => one.id === id)
     expect(r).toBeDefined()
     const rows = rowsOf(kind)
-    await ui.resize({ columns: C, rows, in: 'game' })
+    await ui.resize({ columns: C, rows: Math.floor(rows), in: 'game' })
     await click(ui, 'game', ((r?.x ?? 0) + (r?.w ?? 0) / 2) * C, ((r?.y ?? 0) + (r?.hh ?? 0) / 2) * rows)
   }
 
@@ -539,10 +540,183 @@ test('a click low on a chip still counts, though the surface rounds its rows dow
   on('clock.after', () => ({ value: undefined }))
 
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  // A chip is 1.9 lines tall; the surface reports 1. A click at 1.6 is on it.
-  await ui.resize({ columns: CHIP_W, rows: Math.floor(CHIP_H / CELL_H), in: 'tile-1' })
-  await click(ui, 'tile-1', 8, 1.6)
+  // A chip is 2.2 lines tall on the desktop; the surface reports 2. A click at 2.1 is on it.
+  const chipRows = linesOf(CHIP_H, CELL_RATIO)
+  await ui.resize({ columns: CHIP_W, rows: Math.floor(chipRows), in: 'tile-1' })
+  await click(ui, 'tile-1', 8, chipRows - 0.1)
   await ui.unmount()
 
   expect(sent).toEqual(['Run the tests and fix any failures.'])
+})
+
+/** Each Client in a drawn tree, with the Box it lies in. */
+const layersIn = (
+  node: unknown,
+  box: Record<string, unknown> | undefined,
+  out: { key: string; layer: Record<string, unknown>; box: Record<string, unknown> | undefined }[],
+) => {
+  if (typeof node !== 'object' || node === null) {
+    return out
+  }
+  const n = node as Drawn
+  const props = n.props ?? {}
+
+  if (n.type === 'Client') {
+    out.push({ key: String(props.key), layer: props, box })
+
+    return out
+  }
+
+  for (const child of n.children ?? []) {
+    layersIn(child, n.type === 'Box' ? props : box, out)
+  }
+
+  return out
+}
+
+test('every click layer fills its picture: a full-height box over it, grown from 0 lines', async ($, on) => {
+  on('state.get', ($, e, next) => (e.key === 'prompts' ? SEEDED : next(e)))
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const layers = layersIn(await ui.drawn(), undefined, [])
+  await ui.unmount()
+
+  // No count of lines: a line on the desktop is not the kit's 22 pixels, and
+  // each picture stretches to its box, so only the box itself fits it.
+  const fills = (one: (typeof layers)[number]) =>
+    one.layer.height === 0 &&
+    one.layer.flexGrow === 1 &&
+    one.box?.position === 'absolute' &&
+    one.box.height === '100%' &&
+    one.box.flexDirection === 'column'
+  expect(layers.length).toBeGreaterThan(10)
+  expect(layers.filter(one => !fills(one)).map(one => one.key)).toEqual([])
+})
+
+type Ring = { x: number; y: number; w: number; hh: number }
+
+/** Where the game layer draws its ring, as shares of a card this many cells big; undefined when it draws none. */
+const ringOf = async (ui: { findAll: (q: never) => Promise<unknown[]> }, columns: number, rows: number): Promise<Ring | undefined> => {
+  const boxes = (await ui.findAll({ type: 'Box', in: 'game' } as never)) as Drawn[]
+  const ring = boxes.find(one => one.props?.borderStyle === 'round')?.props
+
+  if (ring === undefined) {
+    return undefined
+  }
+
+  return {
+    x: Number(ring.left) / columns,
+    y: Number(ring.top) / rows,
+    w: Number(ring.width) / columns,
+    hh: Number(ring.height) / rows,
+  }
+}
+
+/** The props the pane hands the game layer. */
+const gameProps = async (ui: { findAll: (q: never) => Promise<unknown[]> }) => {
+  const layers = (await ui.findAll({ type: 'Client' } as never)) as Drawn[]
+  const one = layers.find(layer => layer.props?.key === 'game')
+
+  return (one?.props?.props ?? {}) as { idle: string[]; size: { columns: number; rows: number } }
+}
+
+test('the ring and the click find the square under the pointer, anywhere on it, in both games', async $ => {
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  // The pointer as the desktop reports it: cells of the region, the fraction kept.
+  const point = async (type: 'move' | 'down' | 'up', x: number, y: number) =>
+    ui.pointer({ type, x: Math.floor(x), y: Math.floor(y), fine: { x, y }, ...(type === 'move' ? {} : { button: 'left' }), in: 'game' } as never)
+  const misses: string[] = []
+  const sweep = async (kind: 'ttt' | 'sudoku') => {
+    const L = gameLayout(C, kind)
+    const rows = linesOf(L.hh, CELL_RATIO)
+    await ui.resize({ columns: C, rows: Math.floor(rows), in: 'game' })
+    const { idle } = await gameProps(ui)
+    const live = gameHits(C, kind).filter(one => !idle.includes(one.id))
+    // The middle and a point 1.5 pixels in from each corner.
+    const ex = 1.5 / L.w
+    const ey = 1.5 / L.hh
+
+    for (const r of live) {
+      const spots = [
+        [r.x + r.w / 2, r.y + r.hh / 2],
+        [r.x + ex, r.y + ey],
+        [r.x + r.w - ex, r.y + ey],
+        [r.x + ex, r.y + r.hh - ey],
+        [r.x + r.w - ex, r.y + r.hh - ey],
+      ]
+
+      for (const [u = 0, v = 0] of spots) {
+        await point('move', u * C, v * rows)
+        const ring = await ringOf(ui, C, rows)
+        const isOn =
+          ring !== undefined &&
+          Math.abs(ring.x - r.x) < 1e-5 &&
+          Math.abs(ring.y - r.y) < 1e-5 &&
+          Math.abs(ring.w - r.w) < 1e-5 &&
+          Math.abs(ring.hh - r.hh) < 1e-5
+
+        if (!isOn) {
+          misses.push(`${r.id} at ${u.toFixed(3)},${v.toFixed(3)}`)
+        }
+      }
+    }
+
+    return { L, rows, live }
+  }
+  const press = async (kind: 'ttt' | 'sudoku', id: string) => {
+    const r = gameHits(C, kind).find(one => one.id === id)
+    const rows = linesOf(gameLayout(C, kind).hh, CELL_RATIO)
+    const x = ((r?.x ?? 0) + (r?.w ?? 0) / 2) * C
+    const y = ((r?.y ?? 0) + (r?.hh ?? 0) / 2) * rows
+    await point('down', x, y)
+    await point('up', x, y)
+    await settle()
+  }
+
+  // Tic-tac-toe: all nine squares, Swap and New.
+  const ttt = await sweep('ttt')
+  expect(ttt.live.length).toBe(11)
+
+  // Sudoku: its blank squares, Swap and New; once a square is picked, the keys too.
+  await press('ttt', 'game:swap')
+  const givens = (await gameProps(ui)).idle.filter(id => id.startsWith('sdk:'))
+  expect(givens.length).toBeGreaterThan(0)
+  const blanks = (await sweep('sudoku')).live.filter(one => one.id.startsWith('sdk:') && one.id !== 'sdk:new')
+  expect(blanks.length).toBeGreaterThan(0)
+  await press('sudoku', blanks[0]?.id ?? '')
+  const keys = (await sweep('sudoku')).live.filter(one => one.id.startsWith('num:'))
+  await ui.unmount()
+
+  // The keys answer only once a click has picked a square.
+  expect(keys.length).toBe(5)
+  expect(misses).toEqual([])
+})
+
+test("the probe's height sets the cell shape the game card finds squares by, and keeps it", async ($, on) => {
+  const stored: string[] = []
+  on('store.set', (_, e) => {
+    stored.push(JSON.stringify(e))
+
+    return { value: undefined }
+  })
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const hh = gameLayout(C, 'ttt').hh
+  const near = (a: number, b: number) => Math.abs(a - b) < 1e-6
+  expect(near((await gameProps(ui)).size.rows, linesOf(hh, CELL_RATIO))).toBe(true)
+
+  // The probe's region, laid out 520 lines tall: a cell 0.5205 of a line across.
+  await ui.resize({ columns: 1, rows: 520, in: 'cell' })
+  await settle()
+  const measured = (await gameProps(ui)).size.rows
+  expect(near(measured, linesOf(hh, 520.5 / PROBE_TALL))).toBe(true)
+  expect(stored.join('\n')).toContain('cellRatio')
+
+  // A count no desktop draws is left alone.
+  await ui.resize({ columns: 1, rows: 5, in: 'cell' })
+  await settle()
+  const after = (await gameProps(ui)).size.rows
+  await ui.unmount()
+
+  expect(near(after, measured)).toBe(true)
 })
