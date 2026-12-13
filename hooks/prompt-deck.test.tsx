@@ -7,7 +7,7 @@ import { LOOK_ORDER, themeOf } from './looks'
 import { parsePrompts, serializePrompts, STARTER, STARTER_INTRO } from './prompts'
 
 // The test kit's own timer, for letting a press's work settle.
-declare const setTimeout: (fn: (value?: unknown) => void, ms: number) => unknown
+const { setTimeout } = globalThis as unknown as { setTimeout: (fn: (value?: unknown) => void, ms: number) => unknown }
 const settle = () => new Promise(resolve => setTimeout(resolve, 80))
 
 const COLUMNS = 59
@@ -249,13 +249,13 @@ test('one game card: a square plays, Swap flips it to sudoku, a square and a key
 
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   // The card's region, in lines at the usual cell, and a click at the middle of a hit.
-  const rowsOf = (kind: 'ttt' | 'sudoku') => Math.round(gameLayout(C, kind).h / CELL_H)
+  const rowsOf = (kind: 'ttt' | 'sudoku') => Math.round(gameLayout(C, kind).hh / CELL_H)
   const at = async (kind: 'ttt' | 'sudoku', id: string) => {
     const r = gameHits(C, kind).find(one => one.id === id)
     expect(r).toBeDefined()
     const rows = rowsOf(kind)
     await ui.resize({ columns: C, rows, in: 'game' })
-    await click(ui, 'game', ((r?.x ?? 0) + (r?.w ?? 0) / 2) * C, ((r?.y ?? 0) + (r?.h ?? 0) / 2) * rows)
+    await click(ui, 'game', ((r?.x ?? 0) + (r?.w ?? 0) / 2) * C, ((r?.y ?? 0) + (r?.hh ?? 0) / 2) * rows)
   }
 
   // Your X lands in the centre square; Claude answers somewhere else.

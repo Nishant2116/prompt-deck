@@ -3,9 +3,9 @@
 </p>
 
 <p align="center">
-  <img alt="Version 0.8.0" src="docs/badge-version.svg" height="28">&nbsp;
-  <a href="LICENSE"><img alt="MIT license" src="docs/badge-license.svg" height="28"></a>&nbsp;
-  <img alt="A Claude Code plugin" src="docs/badge-plugin.svg" height="28">
+  <img alt="Version 0.8.0" src="docs/badge-version.png" height="28">&nbsp;
+  <a href="LICENSE"><img alt="MIT license" src="docs/badge-license.png" height="28"></a>&nbsp;
+  <img alt="A Claude Code plugin" src="docs/badge-plugin.png" height="28">
 </p>
 
 <p align="center">
@@ -116,13 +116,42 @@ Every surface in the pane (the count, each prompt chip, the pills, the game card
 
 ## Privacy and what it touches
 
-Prompt Deck runs entirely on your machine and makes **no network requests**. It never sends your prompts or anything else anywhere.
+Prompt Deck makes **no network requests**. It has no server, account, analytics or telemetry, and nothing it reads leaves your machine through the plugin. It runs as one hooks module (`hooks/hooks.json` loads `hooks/register.tsx`).
 
-- **Your prompts file.** It reads and writes one file, `~/.claude/prompt-deck/prompts.md`, and checks its modified time every few seconds to pick up your edits. It reads `HOME` (or `USERPROFILE` on Windows) only to find that file.
-- **Its own art.** It reads the theme covers and the P mark from its own `assets/` folder inside the plugin.
-- **Settings.** Your theme pick, whether the pane is on or off, and the game state are kept in the plugin's own local storage in Claude.
-- **The app's look.** A theme changes Claude's colors through the app's theme setting; **Off** or `/prompts off` puts Claude's own look back.
-- **The chat.** It puts a prompt into the chat only when you tap that prompt.
+### What it registers
+
+- **The pane** beside the chat (the prompt chips, game card and theme covers).
+- **A `/prompts` slash command** with `on` and `off`. See "Slash commands" below.
+- **Theme changes** through the app's theme API (`$.theme.set` and `$.theme.clear`).
+- **Settings** in the plugin's own local store in Claude: your theme pick, whether the pane is on or off, and the game state.
+- **Turn events.** It listens for the start and end of Claude's turns only to know whether Claude is busy, so a tapped prompt can wait. It does not read or keep the text of the conversation.
+
+### What it reads
+
+- **Your prompts file.** It finds `~/.claude/prompt-deck/prompts.md` in your home folder (it reads the `HOME` environment variable, or `USERPROFILE` on Windows, only to build that path). It checks the file's modified time every few seconds to pick up edits.
+- **Its own art.** The theme covers, logos and the P mark are SVG files it reads from `assets/` inside the plugin.
+
+### What it writes
+
+- **`~/.claude/prompt-deck/prompts.md`**, your saved prompts, a plain Markdown file. It writes it when you press **New prompt**, **Edit** or delete in the pane, and when it creates the starter file because none exists yet. No other tool runs or obeys that file; only Prompt Deck reads it, and the text in it is only ever sent as a prompt when you tap it.
+- Settings in the plugin's local store (above). It writes no other files.
+
+### What it sends, and where
+
+Its only outward action is putting a prompt into **your own chat** when you tap a prompt chip:
+
+- `$.prompt.submit` sends the prompt as a message from you. If Claude is busy, the prompt waits and sends when the turn ends.
+- If the app refuses that, it falls back to `$.prompt.fill`, which only puts the text into the message box for you to send with Enter.
+
+What goes in is the text of the prompt you tapped, exactly as written in `prompts.md`. Nothing is added to it: no file contents, conversation text, paths or other data. Because it makes no network requests, it sends nothing anywhere else.
+
+### Slash commands
+
+The mod registers `/prompts` but never runs a slash command itself, and never submits one on your behalf. `/prompts` does something only when you type it: `/prompts` or `/prompts on` opens the pane, `/prompts off` closes it and restores Claude's look. (A prompt you save that happens to start with `/` is sent exactly like any other prompt, only when you tap it.) The test file runs `/prompts` to test it; that is the only place a command is run by code.
+
+### What it changes in the app
+
+While a theme is on, it changes the app's colors (light and dark) and the backdrop behind the chat. **Off**, `/prompts off`, or the **Claude** pill clears the theme and puts Claude's own look back. The **Let Prompt Deck theme the app** setting turns theming off altogether.
 
 ## License
 
