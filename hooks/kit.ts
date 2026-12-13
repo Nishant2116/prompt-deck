@@ -242,9 +242,12 @@ const buildHero = (columns: number, count: number, isCompact: boolean): string =
 // ── Theme cover ───────────────────────────────────────────────────────────
 
 /** A theme's cover, rounded, ringed in ember with a tick when it is the one in use. */
+/** A theme cover's height in pixels at this many columns: 16 by 10. */
+export const coverPx = (columns: number): number => Math.round(columns * CELL_W * 0.625)
+
 const buildCover = (columns: number, cover: string | undefined, isSelected: boolean): string => {
   const w = columns * CELL_W
-  const hh = Math.round(w * 0.625)
+  const hh = coverPx(columns)
   const r = 10
   const art =
     cover === undefined
