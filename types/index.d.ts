@@ -49,6 +49,8 @@ declare module 'claude-code' {
       game: Shaped<GameState>
       /** Edit on the prompts row: a tap on a chip opens it in the editor until Done. */
       editMode: boolean
+      /** The desktop's cell, width over line height, as the pane's probe measured it; null until then. */
+      cellRatio: number | null
     }
   }
 }
