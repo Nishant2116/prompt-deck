@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 0.7.2" src="docs/badge-version.svg" height="28">&nbsp;
+  <img alt="Version 0.8.0" src="docs/badge-version.svg" height="28">&nbsp;
   <a href="LICENSE"><img alt="MIT license" src="docs/badge-license.svg" height="28"></a>&nbsp;
   <img alt="A Claude Code plugin" src="docs/badge-plugin.svg" height="28">
 </p>
@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://github.com/Nishant2116/prompt-deck/releases/download/v0.7.2/prompt-deck-promo.mp4">
-    <img src="docs/preview.webp" alt="The Claude desktop app opens with Prompt Deck docked beside the chat, and tapping Run the tests sends it" width="100%">
+    <img src="docs/preview.png" alt="Prompt Deck 0.8.0: the redesigned pane in light and dark themes, with saved prompts, the tic-tac-toe card and the theme covers" width="100%">
   </a>
   <br>
   <sub><a href="https://github.com/Nishant2116/prompt-deck/releases/download/v0.7.2/prompt-deck-promo.mp4">Watch the 34-second video</a> (MP4, with sound) · <a href="https://github.com/Nishant2116/prompt-deck/releases/download/v0.7.2/prompt-deck-promo-reel.mp4">vertical cut for phones</a></sub>
@@ -54,7 +54,7 @@ The pane opens in every new session. In a session that was already open, run `/r
   <img src="docs/themes.svg" alt="Aurora, Lava Lamp and Ocean Tide in motion, then the other ten themes" width="100%">
 </p>
 
-Each theme sets the app's colors for light and dark mode, its message bubbles, and a slow scene behind the chat that the panels frost over. The pane's header plays the same scene. Pick one in the gallery at the bottom of the pane, or step through them with the theme pill in the header. Motion stops when your system asks for reduced motion, and your pick carries over to new sessions.
+Each theme sets the app's colors for light and dark mode, its message bubbles, and a slow scene behind the chat that the panels frost over. Pick one from the covers at the bottom of the pane, or step through them with the theme pill in the header; the **Claude** pill brings back the app's own look. Motion stops when your system asks for reduced motion, and your pick carries over to new sessions.
 
 ## Your prompts, in a plain file
 
@@ -68,13 +68,13 @@ Continue with the next step.
 Run the tests and fix any failures.
 ```
 
-They live in `~/.claude/prompt-deck/prompts.md`. Each `## Title` line starts a prompt, and everything under it, up to the next `## ` line, is the text that gets sent, across as many lines as you like. Add, edit and delete from the pane (**+ New prompt**, or **•••** on a chip) or in any editor: the pane picks up changes within a few seconds. Text above the first heading is kept as notes, a `## ` inside a code fence stays part of its prompt, and deleting the file brings back the five starters.
+They live in `~/.claude/prompt-deck/prompts.md`. Each `## Title` line starts a prompt, and everything under it, up to the next `## ` line, is the text that gets sent, across as many lines as you like. Add, edit and delete from the pane (**New prompt**, or **Edit** and then a chip) or in any editor: the pane picks up changes within a few seconds. Text above the first heading is kept as notes, a `## ` inside a code fence stays part of its prompt, and deleting the file brings back the five starters.
 
 While Claude is busy, a tapped prompt waits and sends when the turn ends.
 
 ## Play while Claude works
 
-One card, two games. **Tic-tac-toe** against Claude, which looks ahead to the end of every game and never loses (a draw is a good result), and a **4×4 sudoku** with a number pad and clashes in red. The round **⇄** button swaps them with a wave of light across the new board; every move glints, and Claude's reply lands a beat after yours.
+One card, two games. **Tic-tac-toe** against Claude, which looks ahead to the end of every game and never loses (a draw is a good result), and a **4×4 sudoku** with a number pad and clashes in red. The round **⇄** button swaps them and **↻** starts a new round; every move glints, and Claude's reply lands a beat after yours.
 
 ## Turning it off
 
@@ -110,7 +110,7 @@ claude plugin test .
 claude --plugin-dir .
 ```
 
-The pane is a set of Client regions sized in text lines (`hooks/tile.tsx`, `game.tsx`, `gallery.tsx`, `pills.tsx`) over SVG art pinned to each tile (`hooks/art.ts`, `scenes.ts`). Prompts are sent with `$.prompt.submit`, falling back to `$.prompt.fill`.
+Every surface in the pane (the count, each prompt chip, the pills, the game card, the theme covers) is one SVG picture from `hooks/kit.ts`, laid in the pane's flow so it keeps its own shape at any cell size, with the app's own text over it and a clear Client region on top that takes the press (`hooks/hit.tsx`, and `game.tsx` for the board). Theme covers and logos live in `assets/themes/`, the P mark in `assets/brand/`; the moving scenes behind the chat are in `hooks/scenes.ts`. Prompts are sent with `$.prompt.submit`, falling back to `$.prompt.fill`.
 
 </details>
 

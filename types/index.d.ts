@@ -47,6 +47,8 @@ declare module 'claude-code' {
       look: LookId
       sent: number | null
       game: Shaped<GameState>
+      /** Edit on the prompts row: a tap on a chip opens it in the editor until Done. */
+      editMode: boolean
     }
   }
 }
