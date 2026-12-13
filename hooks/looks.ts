@@ -606,8 +606,19 @@ export const themeOf = (id: LookId): BuiltTheme | undefined => {
   return result
 }
 
+/** One backdrop object per scene, kept so each redraw hands back the same object and string. */
+const backdrops = new Map<string, { source: string; alt: string }>()
+
 /** The background picture for a scene name the theme carries. */
-export const backdropOf = (scene: string): { source: string; alt: string } | undefined =>
-  isLookId(scene) && scene !== 'default'
-    ? { source: sceneSvg(scene), alt: `${lookOf(scene).label}: ${lookOf(scene).tagline}` }
-    : undefined
+export const backdropOf = (scene: string): { source: string; alt: string } | undefined => {
+  if (!isLookId(scene) || scene === 'default') {
+    return undefined
+  }
+  let made = backdrops.get(scene)
+  if (made === undefined) {
+    made = { source: sceneSvg(scene), alt: `${lookOf(scene).label}: ${lookOf(scene).tagline}` }
+    backdrops.set(scene, made)
+  }
+
+  return made
+}

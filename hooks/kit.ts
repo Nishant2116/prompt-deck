@@ -127,7 +127,7 @@ export const CHIP_TEXT_RIGHT = 5
 
 export type ChipState = 'rest' | 'sent' | 'edit'
 
-export const chipSvg = (columns: number, icon: GlyphName, state: ChipState): string => {
+const buildChip = (columns: number, icon: GlyphName, state: ChipState): string => {
   const w = columns * CELL_W
   const r = CHIP_P / 2
   const cy = CHIP_Y + r
@@ -182,7 +182,7 @@ const nest = (markup: string, x: number, y: number, size: number) => {
   return `<svg x="${n(x)}" y="${n(y)}" width="${n(size)}" height="${n(size)}" viewBox="${view}">${inner}</svg>`
 }
 
-export const pillSvg = (p: PillSpec): string => {
+const buildPill = (p: PillSpec): string => {
   const w = p.columns * CELL_W
   const r = PILL_P / 2
   const cy = 1 + r
@@ -204,7 +204,7 @@ export const pillSvg = (p: PillSpec): string => {
 
 // ── Hero: the count of saved prompts ──────────────────────────────────────
 
-export const heroSvg = (columns: number, count: number, isCompact: boolean): string => {
+const buildHero = (columns: number, count: number, isCompact: boolean): string => {
   const w = columns * CELL_W
   const hh = isCompact ? 96 : 116
   const p = hh - 6
@@ -242,7 +242,7 @@ export const heroSvg = (columns: number, count: number, isCompact: boolean): str
 // ── Theme cover ───────────────────────────────────────────────────────────
 
 /** A theme's cover, rounded, ringed in ember with a tick when it is the one in use. */
-export const coverSvg = (columns: number, cover: string | undefined, isSelected: boolean): string => {
+const buildCover = (columns: number, cover: string | undefined, isSelected: boolean): string => {
   const w = columns * CELL_W
   const hh = Math.round(w * 0.625)
   const r = 10
@@ -357,7 +357,7 @@ const O_MARK = (cx: number, cy: number, k: number, cls: string) =>
   `<circle cx="${n(cx)}" cy="${n(cy)}" r="${n(k)}" class="${cls}" pathLength="100" transform="rotate(-90 ${n(cx)} ${n(cy)})"/>`
 
 /** The game card's image: board, marks, words and buttons. */
-export const gameSvg = (columns: number, g: GameDraw): string => {
+const buildGame = (columns: number, g: GameDraw): string => {
   const L = gameLayout(columns, g.kind)
   const { w, hh, pad, rx } = L
   const fresh = new Set(g.fresh)
@@ -473,3 +473,46 @@ export const gameSvg = (columns: number, g: GameDraw): string => {
 
   return doc(w, hh, card + board + words + btn(L.again, 'restart', isOver) + btn(L.swap, 'swap', false), style)
 }
+
+// ── Built pictures, kept ────────────────────────────────────────────────────
+// A tap or a game move redraws the pane, but nearly every picture in it is the
+// same as last time. Each is built once per (width, state) and handed back as
+// the very same string, so a redraw only builds what changed.
+
+const KEPT_MAX = 600
+const kept = new Map<string, string>()
+const keptCovers = new Map<string, Map<string, string>>()
+
+const keep = (key: string, build: () => string, bucket: Map<string, string> = kept) => {
+  const hit = bucket.get(key)
+
+  if (hit !== undefined) {
+    return hit
+  }
+  if (bucket.size >= KEPT_MAX) {
+    bucket.clear()
+  }
+  const made = build()
+  bucket.set(key, made)
+
+  return made
+}
+
+export const chipSvg = (columns: number, icon: GlyphName, state: ChipState): string =>
+  keep(`c|${columns}|${icon}|${state}`, () => buildChip(columns, icon, state))
+
+export const pillSvg = (p: PillSpec): string =>
+  keep(`p|${p.columns}|${p.icon}|${p.hasChevron}|${p.isSolid}|${p.isDashed}|${p.logo ?? ''}`, () => buildPill(p))
+
+export const heroSvg = (columns: number, count: number, isCompact: boolean): string =>
+  keep(`h|${columns}|${count}|${isCompact}`, () => buildHero(columns, count, isCompact))
+
+export const coverSvg = (columns: number, cover: string | undefined, isSelected: boolean): string => {
+  const bucket = keptCovers.get(cover ?? '') ?? new Map<string, string>()
+  keptCovers.set(cover ?? '', bucket)
+
+  return keep(`v|${columns}|${isSelected}`, () => buildCover(columns, cover, isSelected), bucket)
+}
+
+export const gameSvg = (columns: number, g: GameDraw): string =>
+  keep(`g|${columns}|${JSON.stringify(g)}`, () => buildGame(columns, g))
