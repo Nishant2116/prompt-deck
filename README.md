@@ -30,6 +30,8 @@
 
 ## Install
 
+Prompt Deck installs straight from this GitHub repository, which is its own plugin marketplace. There is no store listing to wait for: add the repository once and you get every release from here.
+
 **In the Claude desktop app:** click **+** next to the prompt box, then **Plugins**, **Add marketplace**, enter `Nishant2116/prompt-deck`, and **Add plugin**.
 
 **At the prompt of a terminal session:**
@@ -46,7 +48,20 @@ Answer `y` to add the marketplace, then press Enter for the user scope.
 claude plugin install prompt-deck --marketplace Nishant2116/prompt-deck
 ```
 
+The installer may say two options are not set yet. They are the two settings under [Turning it off](#turning-it-off), and both start switched on, so there is nothing to set.
+
 The pane opens in every new session. In a session that was already open, run `/reload-plugins`.
+
+### Update
+
+New versions are published here: each one lands on `main` with a note on the [Releases](https://github.com/Nishant2116/prompt-deck/releases) page. To get the latest, from a shell:
+
+```bash
+claude plugin marketplace update prompt-deck
+claude plugin update prompt-deck@prompt-deck
+```
+
+Then start a new session, or run `/reload-plugins` in one that is open.
 
 ## Themes that move
 
@@ -110,7 +125,7 @@ claude plugin test .
 claude --plugin-dir .
 ```
 
-Every surface in the pane (the count, each prompt chip, the pills, the game card, the theme covers) is one SVG picture from `hooks/kit.ts`, laid in the pane's flow so it keeps its own shape at any cell size, with the app's own text over it and a clear Client region on top that takes the press (`hooks/hit.tsx`, and `game.tsx` for the board). Theme covers and logos live in `assets/themes/`, the P mark in `assets/brand/`; the moving scenes behind the chat are in `hooks/scenes.ts`. Prompts are sent with `$.prompt.submit`, falling back to `$.prompt.fill`.
+Every surface in the pane (the count, each prompt chip, the pills, the game card, the theme covers) is one SVG picture from `hooks/kit.ts`, laid in the pane's flow so it keeps its own shape at any cell size, with the app's own text over it and a clear Client region on top that fills the picture and takes the press (`hooks/hit.tsx`, and `game.tsx` for the board, which finds a square using the cell shape that `hooks/cell.tsx` measures). Theme covers and logos live in `assets/themes/`, the P mark in `assets/brand/`; the moving scenes behind the chat are in `hooks/scenes.ts`. Prompts are sent with `$.prompt.submit`, falling back to `$.prompt.fill`.
 
 </details>
 
@@ -123,7 +138,7 @@ Prompt Deck makes **no network requests**. It has no server, account, analytics 
 - **The pane** beside the chat (the prompt chips, game card and theme covers).
 - **A `/prompts` slash command** with `on` and `off`. See "Slash commands" below.
 - **Theme changes** through the app's theme API (`$.theme.set` and `$.theme.clear`).
-- **Settings** in the plugin's own local store in Claude: your theme pick, whether the pane is on or off, and the game state.
+- **Settings** in the plugin's own local store in Claude: your theme pick, whether the pane is on or off, the game state, and the shape of the app's text cells as the pane measured it, so a tap lands on the square under it.
 - **Turn events.** It listens for the start and end of Claude's turns only to know whether Claude is busy, so a tapped prompt can wait. It does not read or keep the text of the conversation.
 
 ### What it reads
