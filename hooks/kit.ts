@@ -47,17 +47,17 @@ const SHADOW =
   `<feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="var(--sh)" flood-opacity=".55"/></filter>`
 
 /**
- * A whole image: drawn `w` by `h` units, its markup eight times larger so the
+ * A whole image: drawn `w` by `hh` units, its markup eight times larger so the
  * image always fills the slot it is given; the slot caps its width.
  */
-const doc = (w: number, h: number, body: string, style = '', defs = '') =>
-  `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${n(w * 8)}" height="${n(h * 8)}" viewBox="0 0 ${n(w)} ${n(h)}">` +
+const doc = (w: number, hh: number, body: string, style = '', defs = '') =>
+  `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${n(w * 8)}" height="${n(hh * 8)}" viewBox="0 0 ${n(w)} ${n(hh)}">` +
   `<defs>${SHADOW}${defs}</defs><style>${BASE}${style}</style>${body}</svg>`
 
 /** A pill (or a rounded card): its fill, its hairline, and its shadow when raised. */
-const pill = (x: number, y: number, w: number, h: number, r: number, fill: string, isRaised = true) =>
-  `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" rx="${n(r)}" class="${fill}"${isRaised ? ' filter="url(#sh)"' : ''}/>` +
-  `<rect x="${n(x + 0.5)}" y="${n(y + 0.5)}" width="${n(w - 1)}" height="${n(h - 1)}" rx="${n(r - 0.5)}" class="ln"/>`
+const pill = (x: number, y: number, w: number, hh: number, r: number, fill: string, isRaised = true) =>
+  `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(hh)}" rx="${n(r)}" class="${fill}"${isRaised ? ' filter="url(#sh)"' : ''}/>` +
+  `<rect x="${n(x + 0.5)}" y="${n(y + 0.5)}" width="${n(w - 1)}" height="${n(hh - 1)}" rx="${n(r - 0.5)}" class="ln"/>`
 
 /** A 24-unit glyph from the icon set, centred on (cx, cy) at `size` units. */
 const glyph = (name: GlyphName, cx: number, cy: number, size: number, cls = 'gi') => {
@@ -206,8 +206,8 @@ export const pillSvg = (p: PillSpec): string => {
 
 export const heroSvg = (columns: number, count: number, isCompact: boolean): string => {
   const w = columns * CELL_W
-  const h = isCompact ? 96 : 116
-  const p = h - 6
+  const hh = isCompact ? 96 : 116
+  const p = hh - 6
   const x0 = isCompact ? 26 : 34
   const num = isCompact ? 50 : 62
   // The dot grid: one ember dot for each saved prompt, up to twenty.
@@ -230,7 +230,7 @@ export const heroSvg = (columns: number, count: number, isCompact: boolean): str
 
   return doc(
     w,
-    h,
+    hh,
     pill(SIDE, 1.5, w - 2 * SIDE, p, p / 2, 'el') +
       `<text x="${x0}" y="${n(top + 8)}" class="mono mu" font-size="${isCompact ? 8.5 : 9.5}" font-weight="500" letter-spacing="1.1">QUICK PROMPTS</text>` +
       `<text x="${x0 - 2}" y="${n(top + 12 + num * 0.72)}" class="disp"><tspan class="em" font-size="${num}" font-weight="700" letter-spacing="${n(-num * 0.05)}">${count}</tspan>` +
@@ -244,36 +244,36 @@ export const heroSvg = (columns: number, count: number, isCompact: boolean): str
 /** A theme's cover, rounded, ringed in ember with a tick when it is the one in use. */
 export const coverSvg = (columns: number, cover: string | undefined, isSelected: boolean): string => {
   const w = columns * CELL_W
-  const h = Math.round(w * 0.625)
+  const hh = Math.round(w * 0.625)
   const r = 10
   const art =
     cover === undefined
-      ? `<rect width="${n(w)}" height="${h}" class="sd"/>`
+      ? `<rect width="${n(w)}" height="${hh}" class="sd"/>`
       : (() => {
           const view = /viewBox="([^"]+)"/.exec(cover)?.[1] ?? '0 0 640 400'
           const inner = cover.replace(/^<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '')
 
-          return `<svg width="${n(w)}" height="${h}" viewBox="${view}" preserveAspectRatio="xMidYMid slice">${inner}</svg>`
+          return `<svg width="${n(w)}" height="${hh}" viewBox="${view}" preserveAspectRatio="xMidYMid slice">${inner}</svg>`
         })()
   const ring = isSelected
-    ? `<rect x="1.25" y="1.25" width="${n(w - 2.5)}" height="${h - 2.5}" rx="${r - 1}" fill="none" stroke="${EMBER}" stroke-width="2.5"/>` +
-      `<rect x="4.5" y="4.5" width="${n(w - 9)}" height="${h - 9}" rx="${r - 4}" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1"/>` +
+    ? `<rect x="1.25" y="1.25" width="${n(w - 2.5)}" height="${hh - 2.5}" rx="${r - 1}" fill="none" stroke="${EMBER}" stroke-width="2.5"/>` +
+      `<rect x="4.5" y="4.5" width="${n(w - 9)}" height="${hh - 9}" rx="${r - 4}" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1"/>` +
       `<circle cx="${n(w - 14)}" cy="14" r="8.5" class="em"/>${glyph('check', w - 14, 14, 10)}`
-    : `<rect x=".5" y=".5" width="${n(w - 1)}" height="${h - 1}" rx="${r - 0.5}" class="ln"/>`
+    : `<rect x=".5" y=".5" width="${n(w - 1)}" height="${hh - 1}" rx="${r - 0.5}" class="ln"/>`
 
   return doc(
     w,
-    h,
+    hh,
     `<g clip-path="url(#cv)">${art}</g>${ring}`,
     '',
-    `<clipPath id="cv"><rect width="${n(w)}" height="${h}" rx="${r}"/></clipPath>`,
+    `<clipPath id="cv"><rect width="${n(w)}" height="${hh}" rx="${r}"/></clipPath>`,
   )
 }
 
 // ── Game card ─────────────────────────────────────────────────────────────
 
 type Mark = 'X' | 'O' | ''
-export type Hit = { id: string; x: number; y: number; w: number; h: number }
+export type Hit = { id: string; x: number; y: number; w: number; hh: number }
 export type GameDraw = {
   kind: 'ttt' | 'sudoku'
   board: Mark[]
@@ -298,28 +298,28 @@ export const gameLayout = (columns: number, kind: 'ttt' | 'sudoku') => {
   const isWide = w >= 360
   const s = isWide ? Math.round(Math.min(196, Math.max(150, w * 0.4))) : Math.round(Math.min(w - 2 * pad, 220))
   const head = 46
-  const h = isWide ? 2 * pad + s : pad + head + s + (kind === 'sudoku' ? 56 : 14) + pad
+  const hh = isWide ? 2 * pad + s : pad + head + s + (kind === 'sudoku' ? 56 : 14) + pad
   const bx = isWide ? pad : (w - s) / 2
   const by = isWide ? pad : pad + head
   const rx = isWide ? pad + s + 18 : pad
   const rw = w - rx - pad
   const btn = 30
-  const swap = { id: 'game:swap', x: w - pad - btn, y: pad, w: btn, h: btn }
-  const again = { id: kind === 'ttt' ? 'ttt:new' : 'sdk:new', x: w - pad - 2 * btn - 8, y: pad, w: btn, h: btn }
+  const swap = { id: 'game:swap', x: w - pad - btn, y: pad, w: btn, hh: btn }
+  const again = { id: kind === 'ttt' ? 'ttt:new' : 'sdk:new', x: w - pad - 2 * btn - 8, y: pad, w: btn, hh: btn }
   const cells: Hit[] = []
 
   if (kind === 'ttt') {
     const c = s / 3
 
     for (let i = 0; i < 9; i += 1) {
-      cells.push({ id: `ttt:${i}`, x: bx + (i % 3) * c, y: by + Math.floor(i / 3) * c, w: c, h: c })
+      cells.push({ id: `ttt:${i}`, x: bx + (i % 3) * c, y: by + Math.floor(i / 3) * c, w: c, hh: c })
     }
   } else {
     const at = (k: number, c: number) => k * c + [0, 4, 12, 16][k]!
     const c = (s - 16) / 4
 
     for (let i = 0; i < 16; i += 1) {
-      cells.push({ id: `sdk:${i}`, x: bx + at(i % 4, c), y: by + at(Math.floor(i / 4), c), w: c, h: c })
+      cells.push({ id: `sdk:${i}`, x: bx + at(i % 4, c), y: by + at(Math.floor(i / 4), c), w: c, hh: c })
     }
   }
   // The sudoku's keys: 1 to 4 and erase, in a row under the words or the board.
@@ -331,11 +331,11 @@ export const gameLayout = (columns: number, kind: 'ttt' | 'sudoku') => {
     const kx = isWide ? rx : (w - (5 * kw + 4 * 6)) / 2
 
     for (let k = 0; k < 5; k += 1) {
-      keys.push({ id: `num:${k < 4 ? k + 1 : 0}`, x: kx + k * (kw + 6), y: ky, w: kw, h: 38 })
+      keys.push({ id: `num:${k < 4 ? k + 1 : 0}`, x: kx + k * (kw + 6), y: ky, w: kw, hh: 38 })
     }
   }
 
-  return { w, h, pad, s, bx, by, rx, rw, isWide, head, swap, again, cells, keys }
+  return { w, hh, pad, s, bx, by, rx, rw, isWide, head, swap, again, cells, keys }
 }
 
 /**
@@ -345,8 +345,8 @@ export const gameLayout = (columns: number, kind: 'ttt' | 'sudoku') => {
  */
 export const gameHits = (columns: number, kind: 'ttt' | 'sudoku'): Hit[] => {
   const L = gameLayout(columns, kind)
-  const grow = (r: Hit, by: number): Hit => ({ id: r.id, x: r.x - by, y: r.y - by, w: r.w + 2 * by, h: r.h + 2 * by })
-  const share = (r: Hit): Hit => ({ id: r.id, x: r.x / L.w, y: r.y / L.h, w: r.w / L.w, h: r.h / L.h })
+  const grow = (r: Hit, by: number): Hit => ({ id: r.id, x: r.x - by, y: r.y - by, w: r.w + 2 * by, hh: r.hh + 2 * by })
+  const share = (r: Hit): Hit => ({ id: r.id, x: r.x / L.w, y: r.y / L.hh, w: r.w / L.w, hh: r.hh / L.hh })
 
   return [grow(L.swap, 4), grow(L.again, 4), ...L.cells.map(c => grow(c, kind === 'ttt' ? 0 : 2)), ...L.keys.map(k => grow(k, 3))].map(share)
 }
@@ -359,11 +359,11 @@ const O_MARK = (cx: number, cy: number, k: number, cls: string) =>
 /** The game card's image: board, marks, words and buttons. */
 export const gameSvg = (columns: number, g: GameDraw): string => {
   const L = gameLayout(columns, g.kind)
-  const { w, h, pad, rx } = L
+  const { w, hh, pad, rx } = L
   const fresh = new Set(g.fresh)
   const btn = (r: Hit, name: GlyphName, isSolid: boolean) =>
-    `<circle cx="${n(r.x + r.w / 2)}" cy="${n(r.y + r.h / 2)}" r="${n(r.w / 2)}" class="${isSolid ? 'em' : 'sd'}"/>` +
-    glyph(name, r.x + r.w / 2, r.y + r.h / 2, 15, isSolid ? 'gi' : 'gt')
+    `<circle cx="${n(r.x + r.w / 2)}" cy="${n(r.y + r.hh / 2)}" r="${n(r.w / 2)}" class="${isSolid ? 'em' : 'sd'}"/>` +
+    glyph(name, r.x + r.w / 2, r.y + r.hh / 2, 15, isSolid ? 'gi' : 'gt')
   const isOver = g.kind === 'ttt' ? g.winner !== null : g.isSolved
   let board = ''
   let words = ''
@@ -386,14 +386,14 @@ export const gameSvg = (columns: number, g: GameDraw): string => {
         .map((c, i) => {
           const mark = g.board[i] ?? ''
           const cx = c.x + c.w / 2
-          const cy = c.y + c.h / 2
+          const cy = c.y + c.hh / 2
           const isWin = win.has(i) && hasWinner
           const isNew = fresh.has(i)
           const delay = i === g.reply ? 0.42 : 0
           const dim = hasWinner && !isWin && mark !== '' ? ' opacity=".38"' : ''
           const pad = 7
           const cell = (cls: string, extra = '') =>
-            `<rect x="${n(c.x + pad)}" y="${n(c.y + pad)}" width="${n(c.w - 2 * pad)}" height="${n(c.h - 2 * pad)}" rx="11" ${cls}${extra}/>`
+            `<rect x="${n(c.x + pad)}" y="${n(c.y + pad)}" width="${n(c.w - 2 * pad)}" height="${n(c.hh - 2 * pad)}" rx="11" ${cls}${extra}/>`
           const tint = isWin ? cell('class="tint"') : ''
           const glint = isNew ? cell(`fill="${EMBER}" class="gl"`, ` style="animation-delay:${delay}s"`) : ''
           const draw = isNew ? ` style="animation-delay:${delay}s"` : ''
@@ -411,8 +411,8 @@ export const gameSvg = (columns: number, g: GameDraw): string => {
       g.winner === 'X' ? 'You win' : g.winner === 'O' ? 'Claude wins' : g.winner === 'draw' ? 'A draw. Good game.' : 'Your move'
     const sub = g.winner === null ? 'vs Claude · you are X' : 'tap ↻ to play again'
     const stat = (x: number, value: number, label: string, isAccent: boolean) =>
-      `<text x="${n(x)}" y="${n(L.isWide ? pad + 96 : h - pad - 2)}" class="disp ${isAccent ? 'em' : 'tx'}" font-size="22" font-weight="650" letter-spacing="-.6">${value}</text>` +
-      `<text x="${n(x)}" y="${n(L.isWide ? pad + 112 : h - pad + 12)}" class="mono mu" font-size="9" letter-spacing=".6">${label}</text>`
+      `<text x="${n(x)}" y="${n(L.isWide ? pad + 96 : hh - pad - 2)}" class="disp ${isAccent ? 'em' : 'tx'}" font-size="22" font-weight="650" letter-spacing="-.6">${value}</text>` +
+      `<text x="${n(x)}" y="${n(L.isWide ? pad + 112 : hh - pad + 12)}" class="mono mu" font-size="9" letter-spacing=".6">${label}</text>`
     const sx = rx
     words =
       `<text x="${n(rx)}" y="${n(pad + 17)}" class="disp tx" font-size="17" font-weight="640" letter-spacing="-.4">Tic-tac-toe</text>` +
@@ -430,13 +430,13 @@ export const gameSvg = (columns: number, g: GameDraw): string => {
         const isPicked = g.selected === i
         const isNew = fresh.has(i)
         const tile =
-          `<rect x="${n(c.x)}" y="${n(c.y)}" width="${n(c.w)}" height="${n(c.h)}" rx="8" class="${isPicked ? 'tint' : isGiven ? 'cell' : 'el'}"/>` +
-          (isGiven ? '' : `<rect x="${n(c.x + 0.5)}" y="${n(c.y + 0.5)}" width="${n(c.w - 1)}" height="${n(c.h - 1)}" rx="7.5" class="ln"/>`) +
-          (isPicked ? `<rect x="${n(c.x + 1)}" y="${n(c.y + 1)}" width="${n(c.w - 2)}" height="${n(c.h - 2)}" rx="7" fill="none" stroke="${EMBER}" stroke-width="2"/>` : '')
-        const glint = isNew ? `<rect x="${n(c.x)}" y="${n(c.y)}" width="${n(c.w)}" height="${n(c.h)}" rx="8" fill="${EMBER}" class="gl"/>` : ''
+          `<rect x="${n(c.x)}" y="${n(c.y)}" width="${n(c.w)}" height="${n(c.hh)}" rx="8" class="${isPicked ? 'tint' : isGiven ? 'cell' : 'el'}"/>` +
+          (isGiven ? '' : `<rect x="${n(c.x + 0.5)}" y="${n(c.y + 0.5)}" width="${n(c.w - 1)}" height="${n(c.hh - 1)}" rx="7.5" class="ln"/>`) +
+          (isPicked ? `<rect x="${n(c.x + 1)}" y="${n(c.y + 1)}" width="${n(c.w - 2)}" height="${n(c.hh - 2)}" rx="7" fill="none" stroke="${EMBER}" stroke-width="2"/>` : '')
+        const glint = isNew ? `<rect x="${n(c.x)}" y="${n(c.y)}" width="${n(c.w)}" height="${n(c.hh)}" rx="8" fill="${EMBER}" class="gl"/>` : ''
         const num =
           v > 0
-            ? `<text x="${n(c.x + c.w / 2)}" y="${n(c.y + c.h / 2 + c.h * 0.19)}" text-anchor="middle" class="disp ${bad.has(i) ? 'bad' : isGiven ? 'tx' : 'em'}" font-size="${n(c.h * 0.52)}" font-weight="${isGiven ? 650 : 560}">${v}</text>`
+            ? `<text x="${n(c.x + c.w / 2)}" y="${n(c.y + c.hh / 2 + c.hh * 0.19)}" text-anchor="middle" class="disp ${bad.has(i) ? 'bad' : isGiven ? 'tx' : 'em'}" font-size="${n(c.hh * 0.52)}" font-weight="${isGiven ? 650 : 560}">${v}</text>`
             : ''
 
         return tile + glint + num
@@ -444,13 +444,13 @@ export const gameSvg = (columns: number, g: GameDraw): string => {
       .join('')
     const keys = L.keys
       .map(k => {
-        const label = k.id === 'num:0' ? glyph('erase', k.x + k.w / 2, k.y + k.h / 2, 17, 'gt') : ''
+        const label = k.id === 'num:0' ? glyph('erase', k.x + k.w / 2, k.y + k.hh / 2, 17, 'gt') : ''
         const v = k.id.slice(4)
 
         return (
-          `<rect x="${n(k.x)}" y="${n(k.y)}" width="${n(k.w)}" height="${k.h}" rx="10" class="pn"/>` +
-          `<rect x="${n(k.x + 0.5)}" y="${n(k.y + 0.5)}" width="${n(k.w - 1)}" height="${k.h - 1}" rx="9.5" class="ln"/>` +
-          (label === '' ? `<text x="${n(k.x + k.w / 2)}" y="${n(k.y + k.h / 2 + 6)}" text-anchor="middle" class="disp tx" font-size="17" font-weight="600">${v}</text>` : label)
+          `<rect x="${n(k.x)}" y="${n(k.y)}" width="${n(k.w)}" height="${k.hh}" rx="10" class="pn"/>` +
+          `<rect x="${n(k.x + 0.5)}" y="${n(k.y + 0.5)}" width="${n(k.w - 1)}" height="${k.hh - 1}" rx="9.5" class="ln"/>` +
+          (label === '' ? `<text x="${n(k.x + k.w / 2)}" y="${n(k.y + k.hh / 2 + 6)}" text-anchor="middle" class="disp tx" font-size="17" font-weight="600">${v}</text>` : label)
         )
       })
       .join('')
@@ -463,7 +463,7 @@ export const gameSvg = (columns: number, g: GameDraw): string => {
         : '') +
       keys
   }
-  const card = pill(SIDE, 1.5, w - 2 * SIDE, h - 6, 18, 'el')
+  const card = pill(SIDE, 1.5, w - 2 * SIDE, hh - 6, 18, 'el')
   const style =
     `.mx{fill:none;stroke:${EMBER};stroke-width:5;stroke-linecap:round}.mo{fill:none;stroke:var(--o);stroke-width:4.6}.rule{fill:none;stroke:var(--mu);stroke-opacity:.28;stroke-width:1.5;stroke-linecap:round}` +
     `.bad{fill:var(--bad)}.good{fill:var(--good)}` +
@@ -471,5 +471,5 @@ export const gameSvg = (columns: number, g: GameDraw): string => {
     `.gl{opacity:0;animation:glint .9s ease-out both}` +
     `@keyframes draw{to{stroke-dashoffset:0}}@keyframes glint{0%{opacity:0}18%{opacity:.34}100%{opacity:0}}`
 
-  return doc(w, h, card + board + words + btn(L.again, 'restart', isOver) + btn(L.swap, 'swap', false), style)
+  return doc(w, hh, card + board + words + btn(L.again, 'restart', isOver) + btn(L.swap, 'swap', false), style)
 }
