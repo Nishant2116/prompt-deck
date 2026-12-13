@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
-import { glassArt, heroArt, litArt, thumbArt } from './art'
-import { cardRows, dims } from './game'
+import { gameHits, gameLayout, CELL_H, CHIP_H, chipSvg, coverSvg, gameSvg, heroSvg, iconFor, pillSvg } from './kit'
+import type { GameDraw } from './kit'
 import { botMove, clashes, newGame, newSudoku, newTtt, placeDigit, playTtt, selectCell } from './games'
 import { LOOK_ORDER, themeOf } from './looks'
 import { parsePrompts, serializePrompts, STARTER, STARTER_INTRO } from './prompts'
@@ -13,7 +13,9 @@ const settle = () => new Promise(resolve => setTimeout(resolve, 80))
 const COLUMNS = 59
 /** The width the layout uses: what the pane reports, less its scrollbar. */
 const C = COLUMNS - 2
-const HALF = Math.floor((C - 2) / 2)
+/** A chip's width in a two-up row, and its height in lines at the usual cell. */
+const CHIP_W = Math.floor((C - 1) / 2)
+const CHIP_ROWS = Math.round(CHIP_H / CELL_H)
 
 const PANE = {
   plugin: 'prompt-deck',
@@ -36,7 +38,7 @@ const SAVED = [
 
 const SEEDED = { value: { value: { shape: 'prompts-1', value: SAVED }, version: 1 } }
 
-/** A full click, down and up, at a cell of a tile's region. */
+/** A full click, down and up, at a cell of a region. */
 const click = async (ui: { pointer: (e: never) => Promise<void> }, region: string, x: number, y: number) => {
   const at = { x: Math.floor(x), y: Math.floor(y), fine: { x, y }, button: 'left', in: region }
   await ui.pointer({ type: 'down', ...at } as never)
@@ -52,13 +54,33 @@ test('the file format reads back what it writes, fences kept', () => {
   expect(parsed.intro).toBe(STARTER_INTRO.trim())
 })
 
-test('every look has art the Svg element takes', () => {
-  for (const look of LOOK_ORDER) {
-    for (const art of [heroArt(look), litArt(look), glassArt(look, 1), glassArt(look, 2, 'square'), thumbArt(look)]) {
-      expect(art.length).toBeLessThan(131072)
-      expect(art.startsWith('<svg')).toBe(true)
-    }
+test('every picture the pane draws fits the Svg element, light and dark', () => {
+  const blank: GameDraw = {
+    kind: 'ttt', board: ['X', 'O', '', '', 'X', '', '', '', 'O'], winLine: null, winner: null,
+    score: { you: 2, bot: 0, draw: 1 }, givens: newSudoku().givens, cells: newSudoku().cells, selected: 3,
+    clashes: [], isSolved: false, moves: 4, fresh: [4, 8], reply: 8,
   }
+  const pictures = [
+    chipSvg(28, iconFor('Run the tests'), 'rest'),
+    chipSvg(28, iconFor('Ship it'), 'sent'),
+    chipSvg(57, iconFor('Anything'), 'edit'),
+    heroSvg(57, 5, false),
+    heroSvg(30, 0, true),
+    pillSvg({ columns: 12, icon: 'plus' }),
+    pillSvg({ columns: 9, icon: 'check', isSolid: true }),
+    coverSvg(13, undefined, true),
+    gameSvg(57, blank),
+    gameSvg(57, { ...blank, kind: 'sudoku' }),
+    gameSvg(30, { ...blank, kind: 'sudoku' }),
+  ]
+
+  for (const svg of pictures) {
+    expect(svg.startsWith('<svg')).toBe(true)
+    expect(svg.length).toBeLessThan(131072)
+    expect(svg).toContain('prefers-color-scheme: dark')
+  }
+  expect(iconFor('Review my diff')).toBe('compare')
+  expect(iconFor('Something new')).toBe('sparkle')
 })
 
 test('every theme builds and paints', () => {
@@ -110,7 +132,7 @@ test("Claude's tic-tac-toe blocks, takes a win, and never loses", () => {
   expect(losses).toBe(0)
 })
 
-test('a click on a prompt tile sends it as the person; the dots edit it', async ($, on) => {
+test('a click on a prompt chip sends it as the person; a press that slides off does nothing', async ($, on) => {
   const sent: { text: string; asUser?: boolean }[] = []
   on('state.get', ($, e, next) => (e.key === 'prompts' ? SEEDED : next(e)))
   on('prompt.submit', (_, e) => {
@@ -121,25 +143,19 @@ test('a click on a prompt tile sends it as the person; the dots edit it', async 
   on('clock.after', () => ({ value: undefined }))
 
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  await ui.resize({ columns: HALF, rows: 3, in: 'tile-1' })
-  await click(ui, 'tile-1', 6, 1)
+  await ui.resize({ columns: CHIP_W, rows: CHIP_ROWS, in: 'tile-1' })
+  await click(ui, 'tile-1', 9, 1)
   expect(sent).toEqual([{ text: 'Run the tests and fix any failures.', asUser: true }])
 
-  // The mark at the end of the second line opens the editor instead.
-  await click(ui, 'tile-1', HALF - 2, 2.2)
-  expect(sent.length).toBe(1)
-  expect(await ui.find({ key: 'title' })).toBeDefined()
-
-  // A press that slides off before letting go does nothing.
-  await ui.pointer({ type: 'down', x: 5, y: 1, fine: { x: 5, y: 1 }, button: 'left', in: 'tile-1' })
-  await ui.pointer({ type: 'up', x: 5, y: 9, fine: { x: 5, y: 9 }, button: 'left', in: 'tile-1' })
+  await ui.pointer({ type: 'down', x: 5, y: 1, fine: { x: 5, y: 1 }, button: 'left', in: 'tile-1' } as never)
+  await ui.pointer({ type: 'up', x: 5, y: 9, fine: { x: 5, y: 9 }, button: 'left', in: 'tile-1' } as never)
   await settle()
   await ui.unmount()
 
   expect(sent.length).toBe(1)
 })
 
-test('the lit first tile sends too, through its own region', async ($, on) => {
+test('Edit turns a tap on a chip into its editor, and Done turns it back', async ($, on) => {
   const sent: string[] = []
   on('state.get', ($, e, next) => (e.key === 'prompts' ? SEEDED : next(e)))
   on('prompt.submit', (_, e) => {
@@ -150,8 +166,19 @@ test('the lit first tile sends too, through its own region', async ($, on) => {
   on('clock.after', () => ({ value: undefined }))
 
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  await ui.resize({ columns: HALF, rows: 3, in: 'tile-0' })
-  await click(ui, 'tile-0', 8, 1)
+  await ui.resize({ columns: 8, rows: 1, in: 'mode-hit' })
+  await click(ui, 'mode-hit', 3, 0.5)
+  await ui.resize({ columns: CHIP_W, rows: CHIP_ROWS, in: 'tile-0' })
+  await click(ui, 'tile-0', 9, 1)
+  expect(sent).toEqual([])
+  expect(await ui.find({ key: 'title' })).toBeDefined()
+
+  // Cancel, then Done: a tap sends again.
+  await ui.press({ key: 'cancel' })
+  await ui.resize({ columns: 8, rows: 1, in: 'mode-hit' })
+  await click(ui, 'mode-hit', 3, 0.5)
+  await ui.resize({ columns: CHIP_W, rows: CHIP_ROWS, in: 'tile-0' })
+  await click(ui, 'tile-0', 9, 1)
   await ui.unmount()
 
   expect(sent).toEqual(['Continue with the next step.'])
@@ -177,7 +204,7 @@ test('a refused send puts the prompt in the message box instead', async ($, on) 
   expect(filled).toEqual(['Continue with the next step.'])
 })
 
-test('the New prompt tile opens the editor, and Save writes the file', async ($, on) => {
+test('New prompt opens the editor, and Save writes the file', async ($, on) => {
   const writes: string[] = []
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('env.get', () => ({ value: '/home/t' }))
@@ -197,8 +224,8 @@ test('the New prompt tile opens the editor, and Save writes the file', async ($,
 
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  await ui.resize({ columns: HALF, rows: 3, in: 'tile-2' })
-  await click(ui, 'tile-2', 10, 1.5)
+  await ui.resize({ columns: 12, rows: 1, in: 'new-hit' })
+  await click(ui, 'new-hit', 4, 0.5)
   await ui.input({ key: 'title', text: 'Ship it', kind: 'change' })
   await ui.input({ key: 'text', text: 'Commit, push and open a PR.', kind: 'change' })
   await ui.press({ key: 'save' })
@@ -221,28 +248,35 @@ test('one game card: a square plays, Swap flips it to sudoku, a square and a key
   })
 
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  await ui.resize({ columns: C, rows: cardRows(C), in: 'game' })
-  // The board is centred; squares are as big as the card allows, with gaps of 1 column and half a line.
-  const d = dims(C)
-  expect(d.tc).toBeGreaterThanOrEqual(11)
-  expect(d.sc).toBeGreaterThanOrEqual(8)
-  const x0 = Math.max(1, Math.floor((C - (3 * d.tc + 2)) / 2))
-  await click(ui, 'game', x0 + (d.tc + 1) + d.tc / 2, 2.5 + (d.tr + 0.5) + d.tr / 2)
+  // The card's region, in lines at the usual cell, and a click at the middle of a hit.
+  const rowsOf = (kind: 'ttt' | 'sudoku') => Math.round(gameLayout(C, kind).h / CELL_H)
+  const at = async (kind: 'ttt' | 'sudoku', id: string) => {
+    const r = gameHits(C, kind).find(one => one.id === id)
+    expect(r).toBeDefined()
+    const rows = rowsOf(kind)
+    await ui.resize({ columns: C, rows, in: 'game' })
+    await click(ui, 'game', ((r?.x ?? 0) + (r?.w ?? 0) / 2) * C, ((r?.y ?? 0) + (r?.h ?? 0) / 2) * rows)
+  }
+
   // Your X lands in the centre square; Claude answers somewhere else.
+  await at('ttt', 'ttt:4')
   expect(writes.at(-1)).toMatch(/"board":\[("[XO]?",){4}"X"/)
 
-  // Swap, the small round button at the header's right, turns the card to the other game.
-  await click(ui, 'game', C - 2 - 2, 1)
+  // A filled square takes no second press.
+  const count = writes.length
+  await at('ttt', 'ttt:4')
+  expect(writes.length).toBe(count)
+
+  // Swap, the round button at the card's top right, turns it to the other game.
+  await at('ttt', 'game:swap')
   expect(writes.at(-1)).toContain('"kind":"sudoku"')
-  await ui.advance(500)
 
   // The puzzle is random: find a square it leaves blank, then click it and the key 3.
   const saved = JSON.parse(writes.at(-1) ?? '{}') as { value: { value: { sudoku: { givens: number[] } } } }
   const blank = saved.value.value.sudoku.givens.indexOf(0)
-  const s0 = Math.max(1, Math.floor((C - d.gridW) / 2))
   const before = writes.length
-  await click(ui, 'game', s0 + (d.colAt[blank % 4] ?? 0) + d.sc / 2, 2.5 + (d.rowAt[Math.floor(blank / 4)] ?? 0) + d.sr / 2)
-  await click(ui, 'game', s0 + 2 * (d.kw + 1) + d.kw / 2, 2.5 + d.gridH + 0.5 + d.sr / 2)
+  await at('sudoku', `sdk:${blank}`)
+  await at('sudoku', 'num:3')
   await ui.unmount()
 
   expect(writes.length).toBe(before + 2)
@@ -250,7 +284,7 @@ test('one game card: a square plays, Swap flips it to sudoku, a square and a key
   expect(writes.at(-1)).toContain('"moves":1')
 })
 
-test('a click on a theme thumbnail sets that theme and keeps it, and its picture draws', async ($, on) => {
+test('a click on a theme cover sets that theme and keeps it, and its backdrop draws', async ($, on) => {
   const looks: string[] = []
   const stored: string[] = []
   on('theme.set', (_, e) => {
@@ -265,12 +299,8 @@ test('a click on a theme thumbnail sets that theme and keeps it, and its picture
   })
 
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  const inner = C - 4
-  const tw = Math.floor((inner - 4) / 5)
-  const th = tw >= 12 ? 4 : 3
-  await ui.resize({ columns: inner, rows: Math.floor(3 * (th + 1.5)), in: 'gallery' })
-  // Mainframe is the second thumbnail of the second row.
-  await click(ui, 'gallery', tw + 1 + tw / 2, th + 1.5 + th / 2)
+  await ui.resize({ columns: 13, rows: 4, in: 'look-mainframe' })
+  await click(ui, 'look-mainframe', 6, 2)
   await ui.unmount()
 
   expect(looks.length).toBe(1)
@@ -289,27 +319,32 @@ test('a click on a theme thumbnail sets that theme and keeps it, and its picture
   await backdrop.unmount()
 })
 
-test('the header pills: New prompt opens the editor, the theme pill moves to the next theme', async ($, on) => {
+test('the theme pill moves to the next theme; the Claude pill brings back the app\'s own look', async ($, on) => {
   const looks: string[] = []
+  const cleared: string[] = []
   on('theme.set', (_, e) => {
     looks.push(JSON.stringify(e))
 
     return { value: { isDrawn: true, requestId: 'r1' } }
   })
+  on('theme.clear', () => {
+    cleared.push('clear')
+
+    return { value: { isDrawn: true, requestId: 'r2' } }
+  })
   on('store.set', () => ({ value: undefined }))
 
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  await ui.resize({ columns: 40, rows: 2, in: 'hero-pills' })
-  // "+ New prompt" is 12 characters, so its pill is 16 columns wide; the theme pill follows after a gap of 1.
-  await click(ui, 'hero-pills', 6, 1)
-  expect(await ui.find({ key: 'title' })).toBeDefined()
-
-  await click(ui, 'hero-pills', 16 + 1 + 4, 1)
-  await ui.unmount()
-
+  await ui.resize({ columns: 13, rows: 1, in: 'theme-hit' })
+  await click(ui, 'theme-hit', 5, 0.5)
   // From Claude's own look, the next is Marigold.
   expect(looks.length).toBe(1)
   expect(looks[0]).toContain('"scene":"marigold"')
+
+  await ui.resize({ columns: 10, rows: 1, in: 'reset-hit' })
+  await click(ui, 'reset-hit', 4, 0.5)
+  await ui.unmount()
+  expect(cleared.length).toBe(1)
 })
 
 test('Off closes the pane, restores the look and stays off; /prompts on brings it back', async ($, on) => {
@@ -337,8 +372,8 @@ test('Off closes the pane, restores the look and stays off; /prompts on brings i
   on('ui.toast', () => ({ value: undefined }))
 
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  await ui.post({ press: 'off' }, { in: 'hero-pills' })
-  await settle()
+  await ui.resize({ columns: 8, rows: 1, in: 'off-hit' })
+  await click(ui, 'off-hit', 3, 0.5)
   await ui.unmount()
 
   expect(closed.join(' ')).toContain('prompt-deck')
