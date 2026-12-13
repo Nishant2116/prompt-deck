@@ -114,6 +114,16 @@ Every surface in the pane (the count, each prompt chip, the pills, the game card
 
 </details>
 
+## Privacy and what it touches
+
+Prompt Deck runs entirely on your machine and makes **no network requests**. It never sends your prompts or anything else anywhere.
+
+- **Your prompts file.** It reads and writes one file, `~/.claude/prompt-deck/prompts.md`, and checks its modified time every few seconds to pick up your edits. It reads `HOME` (or `USERPROFILE` on Windows) only to find that file.
+- **Its own art.** It reads the theme covers and the P mark from its own `assets/` folder inside the plugin.
+- **Settings.** Your theme pick, whether the pane is on or off, and the game state are kept in the plugin's own local storage in Claude.
+- **The app's look.** A theme changes Claude's colors through the app's theme setting; **Off** or `/prompts off` puts Claude's own look back.
+- **The chat.** It puts a prompt into the chat only when you tap that prompt.
+
 ## License
 
 MIT
