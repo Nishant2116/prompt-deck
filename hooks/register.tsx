@@ -289,7 +289,7 @@ async function act($: Engine, id: string) {
     await startEdit($, n)
   } else if (kind === 'mode') {
     // Edit on the prompts row: a tap on a chip opens it in the editor until Done.
-    await update($, editMode, on => !on)
+    await update($, editMode, wasOn => !wasOn)
   } else if (kind === 'ttt') {
     const before = (await read($, game)).ttt.board
     const next = await update($, game, g => ({ ...g, kind: 'ttt' as const, ttt: arg === 'new' ? newTtt(g.ttt) : playTtt(g.ttt, n) }))
@@ -502,7 +502,7 @@ export const register: Register = (on, options) => {
       )
 
     if (e.surface === 'desktop') {
-      const { Svg, Client } = $.ui.resolve(e)
+      const { Svg } = $.ui.resolve(e)
       // The pane's scrollbar takes about two columns of the width it reports.
       const C = Math.max(30, (e.props.bodyColumns ?? 60) - SCROLLBAR)
       const isTwoUp = C >= 46
@@ -514,7 +514,7 @@ export const register: Register = (on, options) => {
       /** A clear layer over the whole of its parent that reports a full click as `press`. */
       const hit = (key: string, press: string) => (
         <Box position="absolute" top={0} left={0} width="100%" height="100%">
-          <Client key={key} module="./hit.tsx" props={{ press }} width="100%" height="100%" />
+          {h('Client', { key, module: './hit.tsx', props: { press }, width: '100%', height: '100%' })}
         </Box>
       )
       /** Words laid over a picture, centred down its height. */
@@ -665,7 +665,7 @@ export const register: Register = (on, options) => {
             alt={g.kind === 'ttt' ? `Tic-tac-toe against Claude: ${g.ttt.board.map(m => m || '·').join('')}` : 'A 4 by 4 sudoku'}
           />
           <Box position="absolute" top={0} left={0} width="100%" height="100%">
-            <Client key="game" module="./game.tsx" props={{ hits: gameHits(C, g.kind), idle, accent: EMBER }} width="100%" height="100%" />
+            {h('Client', { key: 'game', module: './game.tsx', props: { hits: gameHits(C, g.kind), idle, accent: EMBER }, width: '100%', height: '100%' })}
           </Box>
         </Box>
       )

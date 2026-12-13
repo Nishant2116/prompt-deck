@@ -5,7 +5,7 @@ import type { ClientModule, ClientPointerEvent, ClientSurface } from 'claude-cod
 // or button a click lands on from the same layout, as shares of the card's
 // width and height, and rings the one under the pointer.
 
-type Hit = { id: string; x: number; y: number; w: number; h: number }
+type Hit = { id: string; x: number; y: number; w: number; hh: number }
 type Props = {
   hits: Hit[]
   /** Hits that do nothing now (a filled square, a given number): no ring, no press. */
@@ -22,7 +22,7 @@ const hitAt = (p: Props, s: ClientSurface<State>, e: ClientPointerEvent): string
   }
   const u = (e.fine?.x ?? e.x + 0.5) / s.columns
   const v = (e.fine?.y ?? e.y + 0.5) / s.rows
-  const found = p.hits.find(r => u >= r.x && u < r.x + r.w && v >= r.y && v < r.y + r.h)
+  const found = p.hits.find(r => u >= r.x && u < r.x + r.w && v >= r.y && v < r.y + r.hh)
 
   return found === undefined || p.idle.includes(found.id) ? null : found.id
 }
@@ -80,7 +80,7 @@ const Game: ClientModule<Props, State> = (p, s) => {
           left={over.x * s.columns}
           top={over.y * s.rows}
           width={Math.max(1, over.w * s.columns)}
-          height={Math.max(1, over.h * s.rows)}
+          height={Math.max(1, over.hh * s.rows)}
           borderStyle="round"
           borderColor={st.down === over.id ? p.accent : `${p.accent}99`}
           backgroundColor={st.down === over.id ? `${p.accent}24` : `${p.accent}10`}
