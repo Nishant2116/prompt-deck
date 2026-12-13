@@ -464,3 +464,85 @@ test('a game move redraws the card alone: the twelve covers come back unchanged'
   expect(coversAfter.every((one, i) => one === coversBefore[i])).toBe(true)
   await ui.unmount()
 })
+
+// The desktop's rule for whether a box has a height of its own: a count of
+// lines always does; a percentage only under a box that has one; no height,
+// only by growing into a column that has one, or stretching across a row that
+// has one. A Client with no height by this rule is drawn as tall as what its
+// module draws, and a clear layer draws nothing: zero lines, no clicks.
+type Drawn = { type?: string; props?: Record<string, unknown>; children?: unknown[] }
+
+const holdsHeight = (props: Record<string, unknown>, parent: Record<string, unknown> | undefined): boolean => {
+  const height = props.height
+  const own =
+    typeof height === 'number' ? 'lines' : typeof height === 'string' && /^\d+(\.\d+)?%$/.test(height) ? 'percent' : undefined
+
+  if (own !== undefined || parent === undefined) {
+    return own === 'lines' ? (height as number) >= 0 : parent !== undefined
+  }
+  const direction = parent.flexDirection
+  const align = props.alignSelf === undefined || props.alignSelf === 'auto' ? parent.alignItems : props.alignSelf
+
+  return (
+    (direction === 'column' || direction === 'column-reverse'
+      ? Number(props.flexGrow ?? 0) > 0
+      : (align ?? 'stretch') === 'stretch') && (parent.flexWrap ?? 'nowrap') === 'nowrap'
+  )
+}
+
+const layersWithoutHeight = (node: unknown, parent: Record<string, unknown> | undefined, out: string[]) => {
+  if (typeof node !== 'object' || node === null) {
+    return out
+  }
+  const n = node as Drawn
+  const props = n.props ?? {}
+
+  if (n.type === 'Client') {
+    const isSized = (props.height !== undefined || Number(props.flexGrow ?? 0) > 0) && holdsHeight(props, parent)
+
+    if (!isSized) {
+      out.push(String(props.key))
+    }
+
+    return out
+  }
+  const next = n.type === 'Box' ? (holdsHeight(props, parent) ? props : undefined) : parent
+
+  for (const child of n.children ?? []) {
+    layersWithoutHeight(child, next, out)
+  }
+
+  return out
+}
+
+test('every click layer has a height on the desktop, so a click can reach it', async ($, on) => {
+  on('state.get', ($, e, next) => (e.key === 'prompts' ? SEEDED : next(e)))
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const tree = await ui.drawn()
+  const layers = await ui.findAll({ type: 'Client' })
+  await ui.unmount()
+
+  expect(layers.length).toBeGreaterThan(10)
+  expect(layersWithoutHeight(tree, undefined, [])).toEqual([])
+})
+
+test('a click low on a chip still counts, though the surface rounds its rows down', async ($, on) => {
+  const sent: string[] = []
+  on('state.get', ($, e, next) => (e.key === 'prompts' ? SEEDED : next(e)))
+  on('prompt.submit', (_, e) => {
+    sent.push(e.text)
+
+    return { text: e.text }
+  })
+  on('ui.toast', () => ({ value: undefined }))
+  on('clock.after', () => ({ value: undefined }))
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  // A chip is 1.9 lines tall; the surface reports 1. A click at 1.6 is on it.
+  await ui.resize({ columns: CHIP_W, rows: Math.floor(CHIP_H / CELL_H), in: 'tile-1' })
+  await click(ui, 'tile-1', 8, 1.6)
+  await ui.unmount()
+
+  expect(sent).toEqual(['Run the tests and fix any failures.'])
+})

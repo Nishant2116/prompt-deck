@@ -4,13 +4,18 @@ import type { EngineInterface as Engine, Register, Timer } from 'claude-code'
 import type { LookId, SavedPrompt } from '../types'
 import { clashes, newGame, newSudoku, newTtt, placeDigit, playTtt, selectCell } from './games'
 import {
+  CELL_H,
+  CHIP_H,
   CHIP_TEXT_LEFT,
   CHIP_TEXT_RIGHT,
   EMBER,
+  PILL_H,
   PILL_TEXT_LEFT,
   chipSvg,
+  coverPx,
   coverSvg,
   gameHits,
+  gameLayout,
   gameSvg,
   heroSvg,
   iconFor,
@@ -27,6 +32,8 @@ const POLL_MS = 2500
 const SENT_MS = 1800
 /** The file is checked every poll; a look picked in another session, every this many. */
 const STORE_EVERY = 4
+/** Under a theme cover: a quarter-line gap, then its one-line name. Its click layer spans both. */
+const COVER_LABEL_ROWS = 1.25
 
 // The pane's rhythm, in its own cells: about 8 pixels a column across and
 // 22 a line down, so 1 column across and 0.375 of a line down are one step.
@@ -534,10 +541,17 @@ export const register: Register = (on, options) => {
       const isEditMode = await read($, editMode)
       const art = mod.art
       const gap = (lines: number) => <Box height={lines} />
-      /** A clear layer over the whole of its parent that reports a full click as `press`. */
-      const hit = (key: string, press: string) => (
-        <Box position="absolute" top={0} left={0} width="100%" height="100%">
-          {h('Client', { key, module: './hit.tsx', props: { press }, width: '100%', height: '100%' })}
+      /**
+       * A clear layer over its control that reports a full click as `press`.
+       *
+       * Its height is a count of lines, never "100%": the desktop sizes a
+       * Client by percent only under boxes that have a height of their own,
+       * and a control here takes its height from its picture, so a "100%"
+       * layer is drawn zero lines tall and no click ever reaches it.
+       */
+      const hit = (key: string, press: string, rows: number, columns: number | string = '100%') => (
+        <Box position="absolute" top={0} left={0} width={columns} height={rows}>
+          {h('Client', { key, module: './hit.tsx', props: { press }, width: columns, height: rows })}
         </Box>
       )
       /** Words laid over a picture, centred down its height. */
@@ -571,7 +585,7 @@ export const register: Register = (on, options) => {
                 {label}
               </Text>,
             )}
-            {hit(`${key}-hit`, press)}
+            {hit(`${key}-hit`, press, PILL_H / CELL_H, columns)}
           </Box>
         )
       }
@@ -627,7 +641,7 @@ export const register: Register = (on, options) => {
                 {prompt.title}
               </Text>,
             )}
-            {hit(`tile-${i}`, isEditMode ? `edit:${i}` : `send:${i}`)}
+            {hit(`tile-${i}`, isEditMode ? `edit:${i}` : `send:${i}`, CHIP_H / CELL_H, cw)}
           </Box>
         )
       }
@@ -681,14 +695,22 @@ export const register: Register = (on, options) => {
               ...g.sudoku.givens.flatMap((v, i) => (v > 0 || g.sudoku.isSolved ? [`sdk:${i}`] : [])),
               ...(g.sudoku.selected === null ? ['num:1', 'num:2', 'num:3', 'num:4', 'num:0'] : []),
             ]
+      // The card's height in lines, from its picture: the clear layer takes it whole.
+      const gameRows = gameLayout(C, g.kind).hh / CELL_H
       const gameCard = (
         <Box key="game-card" width={C} flexDirection="column">
           <Svg
             source={gameSvg(C, draw)}
             alt={g.kind === 'ttt' ? `Tic-tac-toe against Claude: ${g.ttt.board.map(m => m || '·').join('')}` : 'A 4 by 4 sudoku'}
           />
-          <Box position="absolute" top={0} left={0} width="100%" height="100%">
-            {h('Client', { key: 'game', module: './game.tsx', props: { hits: gameHits(C, g.kind), idle, accent: EMBER }, width: '100%', height: '100%' })}
+          <Box position="absolute" top={0} left={0} width={C} height={gameRows}>
+            {h('Client', {
+              key: 'game',
+              module: './game.tsx',
+              props: { hits: gameHits(C, g.kind), idle, accent: EMBER, size: { columns: C, rows: gameRows } },
+              width: C,
+              height: gameRows,
+            })}
           </Box>
         </Box>
       )
@@ -712,7 +734,7 @@ export const register: Register = (on, options) => {
             <Text size="caption" weight={isSel ? 'semibold' : 'medium'} wrap="truncate-end" hover={{ color: EMBER }} {...(isSel ? {} : { dimColor: true })}>
               {one.label}
             </Text>
-            {hit(`look-${one.id}`, `look:${one.id}`)}
+            {hit(`look-${one.id}`, `look:${one.id}`, coverPx(tw) / CELL_H + COVER_LABEL_ROWS)}
           </Box>
         )
       }
