@@ -4,21 +4,22 @@ import type { EngineInterface as Engine, Register, Timer } from 'claude-code'
 import type { LookId, SavedPrompt } from '../types'
 import { clashes, newGame, newSudoku, newTtt, placeDigit, playTtt, selectCell } from './games'
 import {
-  CELL_H,
-  CHIP_H,
+  CELL_RATIO,
   CHIP_TEXT_LEFT,
   CHIP_TEXT_RIGHT,
   EMBER,
-  PILL_H,
   PILL_TEXT_LEFT,
+  PROBE_SVG,
+  PROBE_TALL,
   chipSvg,
-  coverPx,
   coverSvg,
   gameHits,
   gameLayout,
   gameSvg,
   heroSvg,
   iconFor,
+  isCellRatio,
+  linesOf,
   pillSvg,
 } from './kit'
 import type { GameDraw, GlyphName } from './kit'
@@ -32,8 +33,6 @@ const POLL_MS = 2500
 const SENT_MS = 1800
 /** The file is checked every poll; a look picked in another session, every this many. */
 const STORE_EVERY = 4
-/** Under a theme cover: a quarter-line gap, then its one-line name. Its click layer spans both. */
-const COVER_LABEL_ROWS = 1.25
 
 // The pane's rhythm, in its own cells: about 8 pixels a column across and
 // 22 a line down, so 1 column across and 0.375 of a line down are one step.
@@ -51,6 +50,8 @@ const look = atom({ plugin: 'prompt-deck', key: 'look' } as const, 'default')
 const sent = atom({ plugin: 'prompt-deck', key: 'sent' } as const, null)
 const game = atom({ plugin: 'prompt-deck', key: 'game' } as const, newGame(), { shape: 'game-1' })
 const editMode = atom({ plugin: 'prompt-deck', key: 'editMode' } as const, false)
+/** The desktop's cell as the probe measured it (width over line height); null until it has. */
+const cellRatio = atom({ plugin: 'prompt-deck', key: 'cellRatio' } as const, null)
 
 // Module variables start over on a reload; everything drawn lives in $.state.
 const mod: {
@@ -374,6 +375,11 @@ export const register: Register = (on, options) => {
       await loadArt($).catch(() => undefined)
 
       const isOff = (await $.store.get('off')) === true
+      const measured = await $.store.get('cellRatio')
+
+      if (isCellRatio(measured)) {
+        await update($, cellRatio, () => measured)
+      }
       const stored = await $.store.get('look')
       const id = isLookId(stored) ? stored : 'default'
       await update($, look, () => id)
@@ -437,6 +443,18 @@ export const register: Register = (on, options) => {
 
     if (typeof data === 'object' && data !== null && 'press' in data && typeof data.press === 'string') {
       await act($, data.press)
+    }
+
+    // The probe's height in lines: the desktop's cell shape, kept for the next session too.
+    if (typeof data === 'object' && data !== null && 'cell' in data) {
+      const rows = (data.cell as { rows?: unknown } | null)?.rows
+      const ratio = typeof rows === 'number' ? (rows + 0.5) / PROBE_TALL : undefined
+      const was = await read($, cellRatio)
+
+      if (isCellRatio(ratio) && (was === null || Math.abs(was - ratio) > 0.0005)) {
+        await update($, cellRatio, () => ratio)
+        await $.store.set('cellRatio', ratio)
+      }
     }
 
     return next(e)
@@ -544,14 +562,18 @@ export const register: Register = (on, options) => {
       /**
        * A clear layer over its control that reports a full click as `press`.
        *
-       * Its height is a count of lines, never "100%": the desktop sizes a
-       * Client by percent only under boxes that have a height of their own,
-       * and a control here takes its height from its picture, so a "100%"
-       * layer is drawn zero lines tall and no click ever reaches it.
+       * It fills the control's own box, picture and all, in pixels: a box laid
+       * over it at 100% of its height, and in it the Client from a height of
+       * 0 lines grown to fill. A count of lines would miss, since a line on the
+       * desktop is not the 22 pixels the kit draws by and each picture
+       * stretches to its box's width; a "100%" Client would be drawn zero lines
+       * tall, as the desktop sizes one by percent only under a box with a
+       * height of its own. The 0 is that height; flexGrow takes it to the
+       * picture's.
        */
-      const hit = (key: string, press: string, rows: number, columns: number | string = '100%') => (
-        <Box position="absolute" top={0} left={0} width={columns} height={rows}>
-          {h('Client', { key, module: './hit.tsx', props: { press }, width: columns, height: rows })}
+      const hit = (key: string, press: string, columns: number | string = '100%') => (
+        <Box position="absolute" top={0} left={0} width={columns} height="100%" flexDirection="column">
+          {h('Client', { key, module: './hit.tsx', props: { press }, width: columns, height: 0, flexGrow: 1 })}
         </Box>
       )
       /** Words laid over a picture, centred down its height. */
@@ -585,7 +607,7 @@ export const register: Register = (on, options) => {
                 {label}
               </Text>,
             )}
-            {hit(`${key}-hit`, press, PILL_H / CELL_H, columns)}
+            {hit(`${key}-hit`, press, columns)}
           </Box>
         )
       }
@@ -641,7 +663,7 @@ export const register: Register = (on, options) => {
                 {prompt.title}
               </Text>,
             )}
-            {hit(`tile-${i}`, isEditMode ? `edit:${i}` : `send:${i}`, CHIP_H / CELL_H, cw)}
+            {hit(`tile-${i}`, isEditMode ? `edit:${i}` : `send:${i}`, cw)}
           </Box>
         )
       }
@@ -695,22 +717,39 @@ export const register: Register = (on, options) => {
               ...g.sudoku.givens.flatMap((v, i) => (v > 0 || g.sudoku.isSolved ? [`sdk:${i}`] : [])),
               ...(g.sudoku.selected === null ? ['num:1', 'num:2', 'num:3', 'num:4', 'num:0'] : []),
             ]
-      // The card's height in lines, from its picture: the clear layer takes it whole.
-      const gameRows = gameLayout(C, g.kind).hh / CELL_H
+      // The card's height in lines, from its picture and the desktop's cell: the
+      // clear layer fills the picture, and finds a square from this figure.
+      const gameRows = linesOf(gameLayout(C, g.kind).hh, (await read($, cellRatio)) ?? CELL_RATIO)
       const gameCard = (
         <Box key="game-card" width={C} flexDirection="column">
           <Svg
             source={gameSvg(C, draw)}
             alt={g.kind === 'ttt' ? `Tic-tac-toe against Claude: ${g.ttt.board.map(m => m || '·').join('')}` : 'A 4 by 4 sudoku'}
           />
-          <Box position="absolute" top={0} left={0} width={C} height={gameRows}>
+          <Box position="absolute" top={0} left={0} width={C} height="100%" flexDirection="column">
             {h('Client', {
               key: 'game',
               module: './game.tsx',
               props: { hits: gameHits(C, g.kind), idle, accent: EMBER, size: { columns: C, rows: gameRows } },
               width: C,
-              height: gameRows,
+              height: 0,
+              flexGrow: 1,
             })}
+          </Box>
+        </Box>
+      )
+
+      // The probe: a clear picture one column wide and PROBE_TALL units down,
+      // stretched to that column, with a region over it that reports its height
+      // in lines. That count is the desktop's cell shape, which the game card
+      // needs to find a square. Clipped to nothing, it takes no room.
+      const probe = (
+        <Box key="probe" position="absolute" top={0} left={0} width={1} height={0} overflow="hidden">
+          <Box width={1} flexDirection="column">
+            <Svg source={PROBE_SVG} alt="" />
+            <Box position="absolute" top={0} left={0} width="100%" height="100%" flexDirection="column">
+              {h('Client', { key: 'cell', module: './cell.tsx', width: '100%', height: 0, flexGrow: 1 })}
+            </Box>
           </Box>
         </Box>
       )
@@ -734,7 +773,7 @@ export const register: Register = (on, options) => {
             <Text size="caption" weight={isSel ? 'semibold' : 'medium'} wrap="truncate-end" hover={{ color: EMBER }} {...(isSel ? {} : { dimColor: true })}>
               {one.label}
             </Text>
-            {hit(`look-${one.id}`, `look:${one.id}`, coverPx(tw) / CELL_H + COVER_LABEL_ROWS)}
+            {hit(`look-${one.id}`, `look:${one.id}`)}
           </Box>
         )
       }
@@ -793,6 +832,7 @@ export const register: Register = (on, options) => {
           {gap(SECTION_Y + 0.25)}
           {themes}
           {gap(SECTION_Y)}
+          {probe}
         </Box>
       )
     }

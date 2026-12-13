@@ -13,6 +13,28 @@
 export const CELL_W = 8.4
 export const CELL_H = 22
 
+/**
+ * The desktop's real cell as its width over its line's height: 8.4 across a
+ * line 18.9 tall in the app as it ships, not the 22 CELL_H lays out by. The
+ * pane's probe measures the live one; this stands in until it has.
+ */
+export const CELL_RATIO = CELL_W / 18.9
+
+/** The probe's picture: one unit across, this many down, drawn one column wide. */
+export const PROBE_TALL = 1000
+export const PROBE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="1" height="${PROBE_TALL}" viewBox="0 0 1 ${PROBE_TALL}"></svg>`
+
+/** A cell shape the probe could have measured: narrower than its line, and not a sliver. */
+export const isCellRatio = (value: unknown): value is number => typeof value === 'number' && value > 0.2 && value < 1.2
+
+/**
+ * How many lines a picture `px` units tall takes on the desktop. The pane
+ * stretches every picture to its box's width (n columns, drawn n * CELL_W
+ * wide), so its height follows the width: px / CELL_W columns' worth, each
+ * `ratio` of a line.
+ */
+export const linesOf = (px: number, ratio: number): number => (px / CELL_W) * ratio
+
 export const EMBER = '#e8632b'
 export const INK = '#1b1713'
 export const MUTED = '#7d7268'

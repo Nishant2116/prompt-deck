@@ -1,9 +1,10 @@
 import type { ClientModule, ClientPointerEvent, ClientSurface } from 'claude-code'
 
 // A clear layer over one drawn control (a prompt chip, a pill, a theme cover):
-// it draws nothing of its own and reports a full click, down and up inside it,
-// as the control's press. The control's hover look comes from the pane's own
-// keyed Box around it, so nothing here redraws while the pointer moves.
+// it fills the control's box exactly, draws nothing of its own and reports a
+// full click, down and up inside it, as the control's press. The control's
+// hover look comes from the pane's own keyed Box around it, so nothing here
+// redraws while the pointer moves.
 
 type Props = { press: string }
 type State = { isDown: boolean }
