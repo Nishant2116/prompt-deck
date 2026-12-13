@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="Prompt Deck: your saved prompts, one tap from the chat" width="100%">
+  <img src="docs/banner.png" alt="Prompt Deck: your saved prompts, one tap from the chat" width="100%">
 </p>
 
 <p align="center">
@@ -14,18 +14,18 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Nishant2116/prompt-deck/releases/download/v0.7.2/prompt-deck-promo.mp4">
-    <img src="docs/preview.png" alt="Prompt Deck 0.8.0: the redesigned pane in light and dark themes, with saved prompts, the tic-tac-toe card and the theme covers" width="100%">
+  <a href="https://github.com/Nishant2116/prompt-deck/releases/download/v0.8.0/prompt-deck-promo.mp4">
+    <img src="docs/preview.gif" alt="Prompt Deck in action: saved prompts, the Claude app with the pane docked beside the chat, a game of tic-tac-toe, and the Prompt Deck mark" width="100%">
   </a>
   <br>
-  <sub><a href="https://github.com/Nishant2116/prompt-deck/releases/download/v0.7.2/prompt-deck-promo.mp4">Watch the 34-second video</a> (MP4, with sound) · <a href="https://github.com/Nishant2116/prompt-deck/releases/download/v0.7.2/prompt-deck-promo-reel.mp4">vertical cut for phones</a></sub>
+  <sub><a href="https://github.com/Nishant2116/prompt-deck/releases/download/v0.8.0/prompt-deck-promo.mp4">Watch the 53-second video</a> (MP4, with sound) · <a href="https://github.com/Nishant2116/prompt-deck/releases/download/v0.8.0/prompt-deck-promo-reel.mp4">vertical cut for phones</a></sub>
 </p>
 
 <br>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/features-dark.svg">
-  <img src="docs/features-light.svg" alt="Five features: tap to send, a plain Markdown file, a game card, an off switch and 13 moving themes" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/features-dark.png">
+  <img src="docs/features-light.png" alt="Five features: tap to send, a plain Markdown file, a game card, an off switch and 13 moving themes" width="100%">
 </picture>
 
 ## Install
@@ -51,7 +51,7 @@ The pane opens in every new session. In a session that was already open, run `/r
 ## Themes that move
 
 <p align="center">
-  <img src="docs/themes.svg" alt="Aurora, Lava Lamp and Ocean Tide in motion, then the other ten themes" width="100%">
+  <img src="docs/themes.png" alt="The 13 moving themes: Aurora, Lava Lamp and Ocean Tide, then Claude, Marigold, Peach Haze, Glacier, Sage, Pixel Quest, Mainframe, Lo-fi Dusk, Deep Space and Neon City" width="100%">
 </p>
 
 Each theme sets the app's colors for light and dark mode, its message bubbles, and a slow scene behind the chat that the panels frost over. Pick one from the covers at the bottom of the pane, or step through them with the theme pill in the header; the **Claude** pill brings back the app's own look. Motion stops when your system asks for reduced motion, and your pick carries over to new sessions.
