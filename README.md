@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 0.8.2" src="docs/badge-version.png" height="28">&nbsp;
+  <img alt="Version 0.8.3" src="docs/badge-version.png" height="28">&nbsp;
   <a href="LICENSE"><img alt="MIT license" src="docs/badge-license.png" height="28"></a>&nbsp;
   <img alt="A Claude Code plugin" src="docs/badge-plugin.png" height="28">
 </p>

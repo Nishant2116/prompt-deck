@@ -1,9 +1,10 @@
 import type { ClientModule, ClientPointerEvent, ClientSurface } from 'claude-code'
 
 // The game card's clear layer. The card itself is one picture the pane draws
-// (board, marks, words, buttons); this layer lies over it, finds which square
-// or button a click lands on from the same layout, as shares of the card's
-// width and height, and rings the one under the pointer.
+// (board, marks, words, buttons); this layer fills it exactly, finds which
+// square or button a click lands on from the same layout, as shares of the
+// card's width and height, and rings the one under the pointer at the place
+// it finds it, so the ring shows what a click would press.
 
 type Hit = { id: string; x: number; y: number; w: number; hh: number }
 type Props = {
@@ -12,9 +13,10 @@ type Props = {
   idle: string[]
   accent: string
   /**
-   * The card's size in cells, from its picture. The surface reports the
-   * region in whole cells, rounded down, which would skew every hit below
-   * the first row; absent, the measured size stands in.
+   * The card's size in cells, from its picture and the desktop's cell shape.
+   * The surface reports the region in whole cells, rounded down, which would
+   * skew every hit below the first row, so this finer figure is used, kept
+   * within the whole cells the surface measured.
    */
   size?: { columns: number; rows: number }
 }
@@ -22,26 +24,36 @@ type State = { over: string | null; down: string | null }
 
 const REST: State = { over: null, down: null }
 
-/** The card's size in cells: as drawn when the hooks module says so, else as measured. */
-const sizeOf = (p: Props, s: ClientSurface<State>) => ({
-  columns: p.size?.columns ?? s.columns,
-  rows: p.size?.rows ?? s.rows,
+/** A size in cells: the finer figure, within the cell the surface counted it to. */
+const exact = (figure: number | undefined, counted: number): number => {
+  if (counted <= 0) {
+    return figure ?? 0
+  }
+
+  return figure === undefined ? counted + 0.5 : Math.min(counted + 0.999, Math.max(counted, figure))
+}
+
+/** The card's size in cells, for finding the square under a pointer. */
+export const sizeOf = (size: Props['size'], columns: number, rows: number) => ({
+  columns: exact(size?.columns, columns),
+  rows: exact(size?.rows, rows),
 })
 
-const hitAt = (p: Props, s: ClientSurface<State>, e: ClientPointerEvent): string | null => {
-  const { columns, rows } = sizeOf(p, s)
-
-  if (columns <= 0 || rows <= 0) {
+/** The hit at a pointer `fine` position in a region of this size, if any is live there. */
+export const hitAt = (p: Props, size: { columns: number; rows: number }, at: { x: number; y: number }): string | null => {
+  if (size.columns <= 0 || size.rows <= 0) {
     return null
   }
-  const u = (e.fine?.x ?? e.x + 0.5) / columns
-  const v = (e.fine?.y ?? e.y + 0.5) / rows
+  const u = at.x / size.columns
+  const v = at.y / size.rows
   const found = p.hits.find(r => u >= r.x && u < r.x + r.w && v >= r.y && v < r.y + r.hh)
 
   return found === undefined || p.idle.includes(found.id) ? null : found.id
 }
 
-/** The hits of a card this wide, kept for the press handler to read. */
+const pointAt = (e: ClientPointerEvent) => ({ x: e.fine?.x ?? e.x + 0.5, y: e.fine?.y ?? e.y + 0.5 })
+
+/** The props each instance last drew with, for the pointer handler to read. */
 const latest = new WeakMap<object, Props>()
 
 const Game: ClientModule<Props, State> = (p, s) => {
@@ -49,8 +61,13 @@ const Game: ClientModule<Props, State> = (p, s) => {
   const st = s.state ?? REST
   latest.set(s, p)
 
+  const find = (surface: ClientSurface<State>, e: ClientPointerEvent) => {
+    const now = latest.get(surface) ?? p
+
+    return hitAt(now, sizeOf(now.size, surface.columns, surface.rows), pointAt(e))
+  }
+
   s.onPointer(e => {
-    const now = latest.get(s) ?? p
     const was = s.state ?? REST
 
     if (e.type === 'leave') {
@@ -60,7 +77,7 @@ const Game: ClientModule<Props, State> = (p, s) => {
 
       return
     }
-    const id = hitAt(now, s, e)
+    const id = find(s, e)
 
     if (e.type === 'enter' || e.type === 'move') {
       if (id !== was.over) {
@@ -85,20 +102,22 @@ const Game: ClientModule<Props, State> = (p, s) => {
   })
 
   const over = p.hits.find(r => r.id === st.over && !p.idle.includes(r.id))
-  const { columns, rows } = sizeOf(p, s)
+  const isDown = over !== undefined && st.down === over.id
+  const { columns, rows } = sizeOf(p.size, s.columns, s.rows)
 
   return (
-    <Box width={s.columns} height={s.rows}>
+    <Box width="100%" height="100%">
       {over !== undefined && (
         <Box
+          key="ring"
           position="absolute"
           left={over.x * columns}
           top={over.y * rows}
-          width={Math.max(1, over.w * columns)}
-          height={Math.max(1, over.hh * rows)}
+          width={over.w * columns}
+          height={over.hh * rows}
           borderStyle="round"
-          borderColor={st.down === over.id ? p.accent : `${p.accent}99`}
-          backgroundColor={st.down === over.id ? `${p.accent}24` : `${p.accent}10`}
+          borderColor={isDown ? p.accent : `${p.accent}99`}
+          backgroundColor={isDown ? `${p.accent}24` : `${p.accent}10`}
         />
       )}
     </Box>
