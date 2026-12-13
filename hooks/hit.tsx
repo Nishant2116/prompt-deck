@@ -8,11 +8,14 @@ import type { ClientModule, ClientPointerEvent, ClientSurface } from 'claude-cod
 type Props = { press: string }
 type State = { isDown: boolean }
 
+// The surface reports the region's size in whole cells, rounded down, so the
+// region reaches up to a cell past them; a size of 0 means none measured yet.
 const inside = (s: ClientSurface<State>, e: ClientPointerEvent) => {
   const x = e.fine?.x ?? e.x + 0.5
   const y = e.fine?.y ?? e.y + 0.5
+  const isWithin = (at: number, cells: number) => at >= 0 && (cells <= 0 || at < cells + 1)
 
-  return x >= 0 && y >= 0 && x <= s.columns && y <= s.rows
+  return isWithin(x, s.columns) && isWithin(y, s.rows)
 }
 
 const Hit: ClientModule<Props, State> = (p, s) => {
