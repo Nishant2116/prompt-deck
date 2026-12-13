@@ -425,3 +425,42 @@ test('without regions, the prompts are plain buttons that send', async ($, on) =
 
   expect(sent).toEqual(['Run the tests and fix any failures.'])
 })
+
+test('a game move redraws the card alone: the twelve covers come back unchanged', async ($, on) => {
+  on('state.get', ($, e, next) => (e.key === 'prompts' ? SEEDED : next(e)))
+  on('clock.after', () => ({ value: undefined }))
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const covers = (tree: unknown) => {
+    const found: string[] = []
+    const walk = (n: any) => {
+      if (n !== null && typeof n === 'object') {
+        if (n.type === 'Svg' && /theme/.test(String(n.props?.alt))) {
+          found.push(String(n.props.source))
+        }
+        for (const c of n.children ?? []) {
+          walk(c)
+        }
+      }
+    }
+    walk(tree)
+
+    return found
+  }
+  const coversBefore = covers(await ui.drawn())
+  expect(coversBefore.length).toBe(12)
+  const cardOf = async () => JSON.stringify(await ui.find({ key: 'game-card' }))
+  const cardBefore = await cardOf()
+
+  const rows = Math.round(gameLayout(C, 'ttt').hh / CELL_H)
+  const sq = gameHits(C, 'ttt').find(one => one.id === 'ttt:4')
+  await ui.resize({ columns: C, rows, in: 'game' })
+  await click(ui, 'game', ((sq?.x ?? 0) + (sq?.w ?? 0) / 2) * C, ((sq?.y ?? 0) + (sq?.hh ?? 0) / 2) * rows)
+  const coversAfter = covers(await ui.drawn())
+
+  // The card is the one picture that changed; the twelve covers are the same strings.
+  expect(await cardOf()).not.toBe(cardBefore)
+  expect(coversAfter.length).toBe(12)
+  expect(coversAfter.every((one, i) => one === coversBefore[i])).toBe(true)
+  await ui.unmount()
+})
