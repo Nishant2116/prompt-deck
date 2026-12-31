@@ -14,11 +14,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Nishant2116/prompt-deck/releases/download/v0.8.0/prompt-deck-promo.mp4">
+  <a href="https://github.com/Nishant2116/prompt-deck/releases/download/v0.9.0/prompt-deck-promo.mp4">
     <img src="https://raw.githubusercontent.com/Nishant2116/prompt-deck/readme-media/preview.webp" alt="Prompt Deck in action: saved prompts, the thirteen theme wallpapers, the Claude app with the pane docked beside the chat, the games, and the Prompt Deck mark" width="100%">
   </a>
   <br>
-  <sub><a href="https://github.com/Nishant2116/prompt-deck/releases/download/v0.8.0/prompt-deck-promo.mp4">Watch the 53-second video</a> (MP4, with sound) · <a href="https://github.com/Nishant2116/prompt-deck/releases/download/v0.8.0/prompt-deck-promo-reel.mp4">vertical cut for phones</a></sub>
+  <sub><a href="https://github.com/Nishant2116/prompt-deck/releases/download/v0.9.0/prompt-deck-promo.mp4">Watch the 53-second video</a> (MP4, with sound)</sub>
 </p>
 
 <br>
