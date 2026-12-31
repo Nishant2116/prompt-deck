@@ -113,6 +113,25 @@ async function loadArt($: Engine) {
   }
 }
 
+/** Each wallpaper as read from the plugin's folder, kept so every redraw hands back the same string. */
+const wallpapers = new Map<LookId, string>()
+
+async function wallpaperOf($: Engine, id: LookId, file: string) {
+  const kept = wallpapers.get(id)
+
+  if (kept !== undefined) {
+    return kept
+  }
+  const text = await $.fs.read(`${$.plugin.root}/assets/${file}`).catch(() => '')
+
+  if (typeof text !== 'string' || !text.trimStart().startsWith('<svg')) {
+    return undefined
+  }
+  wallpapers.set(id, text)
+
+  return text
+}
+
 /** Notes which squares a move changed, so the card can glint them and land Claude's reply a beat later. */
 function noteMove(before: readonly (string | number)[], after: readonly (string | number)[]) {
   const cells = after.flatMap((v, i) => (v !== before[i] ? [i] : []))
@@ -466,9 +485,16 @@ export const register: Register = (on, options) => {
     if (scene === undefined || (e.surface !== 'desktop' && e.surface !== 'mobile')) {
       return next(e)
     }
-    const { Svg } = $.ui.resolve(e)
+    const source = await wallpaperOf($, scene.id, scene.file)
 
-    return <Svg source={scene.source} alt={scene.alt} isInteractive />
+    if (source === undefined) {
+      return next(e)
+    }
+    const { Shader, Svg } = $.ui.resolve(e)
+    const still = <Svg source={source} alt={scene.alt} />
+
+    // An app from before shaders shows the wallpaper still.
+    return Shader === undefined ? still : <Shader module="./flow.ts">{still}</Shader>
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {

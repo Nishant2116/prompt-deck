@@ -285,6 +285,8 @@ test('one game card: a square plays, Swap flips it to sudoku, a square and a key
   expect(writes.at(-1)).toContain('"moves":1')
 })
 
+const WALLPAPER = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000"><path d="M0 0h1600v1000H0z"/></svg>'
+
 test('a click on a theme cover sets that theme and keeps it, and its backdrop draws', async ($, on) => {
   const looks: string[] = []
   const stored: string[] = []
@@ -298,6 +300,7 @@ test('a click on a theme cover sets that theme and keeps it, and its backdrop dr
 
     return { value: undefined }
   })
+  on('fs.read', (_, e) => ({ value: JSON.stringify(e).includes('/assets/scenes/mainframe.svg') ? WALLPAPER : '' }))
 
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   await ui.resize({ columns: 13, rows: 4, in: 'look-mainframe' })
@@ -316,7 +319,8 @@ test('a click on a theme cover sets that theme and keeps it, and its backdrop dr
     surface: 'desktop',
     props: { scene: 'mainframe', plugin: 'prompt-deck', glass: { blur: 20, opacity: 0.8 } },
   })
-  expect(await backdrop.find({ type: 'Svg' })).toBeDefined()
+  expect(await backdrop.find({ type: 'Shader' })).toBeDefined()
+  expect((await backdrop.find({ type: 'Svg' }))?.props?.source).toBe(WALLPAPER)
   await backdrop.unmount()
 })
 

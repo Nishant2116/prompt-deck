@@ -1,7 +1,6 @@
 import type { ThemeColors, ThemeSetArgs, ThemeStyle } from 'claude-code'
 
 import { makeColors } from './make-colors.js'
-import { sceneSvg } from './scenes'
 
 import type { LookId } from '../types'
 
@@ -82,7 +81,7 @@ export const LOOKS: readonly Look[] = [
   {
     id: 'marigold',
     label: 'Marigold',
-    tagline: 'Warm amber glass',
+    tagline: 'Folded petals of amber silk',
     font: 'sans',
     accent: '#f08a1c',
     accent2: '#3d7be0',
@@ -120,7 +119,7 @@ export const LOOKS: readonly Look[] = [
   {
     id: 'peach',
     label: 'Peach Haze',
-    tagline: 'Milky white, peach and periwinkle',
+    tagline: 'Sheer silk in peach and lilac',
     font: 'sans',
     accent: '#5b6cf0',
     accent2: '#ff8a6b',
@@ -158,7 +157,7 @@ export const LOOKS: readonly Look[] = [
   {
     id: 'glacier',
     label: 'Glacier',
-    tagline: 'Blue glass tiles',
+    tagline: 'Clear sheets of cut ice',
     font: 'sans',
     accent: '#2f6fed',
     accent2: '#f0743c',
@@ -196,7 +195,7 @@ export const LOOKS: readonly Look[] = [
   {
     id: 'sage',
     label: 'Sage',
-    tagline: 'Matcha paper',
+    tagline: 'Folded sage leaves',
     font: 'serif',
     accent: '#5d8f3a',
     accent2: '#c9763a',
@@ -234,7 +233,7 @@ export const LOOKS: readonly Look[] = [
   {
     id: 'pixel',
     label: 'Pixel Quest',
-    tagline: '8-bit hills, coins and clouds',
+    tagline: 'A rolling field of small colored tiles',
     font: 'mono',
     accent: '#f0522f',
     accent2: '#2f7df0',
@@ -288,7 +287,7 @@ export const LOOKS: readonly Look[] = [
   {
     id: 'mainframe',
     label: 'Mainframe',
-    tagline: 'Green glyph rain on black',
+    tagline: 'Black glass ribs edged in green',
     font: 'mono',
     accent: '#29f19a',
     accent2: '#57c7ff',
@@ -325,7 +324,7 @@ export const LOOKS: readonly Look[] = [
   {
     id: 'dusk',
     label: 'Lo-fi Dusk',
-    tagline: 'Pink ridges, blossoms, falling petals',
+    tagline: 'Folds of rose and plum satin',
     font: 'serif',
     accent: '#e4577f',
     accent2: '#7a63d9',
@@ -368,7 +367,7 @@ export const LOOKS: readonly Look[] = [
   {
     id: 'space',
     label: 'Deep Space',
-    tagline: 'Nebula, stars and a ringed planet',
+    tagline: 'Rings of dark blue glass',
     font: 'sans',
     accent: '#7aa2ff',
     accent2: '#ff7ad1',
@@ -403,7 +402,7 @@ export const LOOKS: readonly Look[] = [
   {
     id: 'aurora',
     label: 'Aurora',
-    tagline: 'Northern lights swaying over snowy peaks',
+    tagline: 'Ribbons of green glass',
     font: 'sans',
     accent: '#34e0a1',
     accent2: '#a78bfa',
@@ -438,7 +437,7 @@ export const LOOKS: readonly Look[] = [
   {
     id: 'lava',
     label: 'Lava Lamp',
-    tagline: 'Molten blobs rising and melting together',
+    tagline: 'Molten orange and rose glass',
     font: 'sans',
     accent: '#ff7a1a',
     accent2: '#ff2e88',
@@ -470,7 +469,7 @@ export const LOOKS: readonly Look[] = [
   {
     id: 'tide',
     label: 'Ocean Tide',
-    tagline: 'Rolling waves under sun or moon',
+    tagline: 'Waves of clear blue glass',
     font: 'sans',
     accent: '#1f8fd6',
     accent2: '#f28c38',
@@ -513,7 +512,7 @@ export const LOOKS: readonly Look[] = [
   {
     id: 'city',
     label: 'Neon City',
-    tagline: 'Night skyline, sky traffic, neon signs',
+    tagline: 'Violet and magenta glass blades',
     font: 'mono',
     accent: '#00d5f0',
     accent2: '#ff2bd6',
@@ -606,19 +605,8 @@ export const themeOf = (id: LookId): BuiltTheme | undefined => {
   return result
 }
 
-/** One backdrop object per scene, kept so each redraw hands back the same object and string. */
-const backdrops = new Map<string, { source: string; alt: string }>()
-
-/** The background picture for a scene name the theme carries. */
-export const backdropOf = (scene: string): { source: string; alt: string } | undefined => {
-  if (!isLookId(scene) || scene === 'default') {
-    return undefined
-  }
-  let made = backdrops.get(scene)
-  if (made === undefined) {
-    made = { source: sceneSvg(scene), alt: `${lookOf(scene).label}: ${lookOf(scene).tagline}` }
-    backdrops.set(scene, made)
-  }
-
-  return made
-}
+/** The wallpaper file for a scene name the theme carries, and what it says to a reader that cannot see it. */
+export const backdropOf = (scene: string): { id: LookId; file: string; alt: string } | undefined =>
+  !isLookId(scene) || scene === 'default'
+    ? undefined
+    : { id: scene, file: `scenes/${scene}.svg`, alt: `${lookOf(scene).label}: ${lookOf(scene).tagline}` }
